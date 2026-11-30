@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pptx
+program.json
+program_*.json

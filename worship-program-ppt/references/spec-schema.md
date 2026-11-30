@@ -29,7 +29,7 @@
 | `silence` | 肅靜提示中英頁 | — |
 | `divider` | 環節分隔頁 | `zh`、`en`、`extra`（可選，副題／詩名出處） |
 | `reading` | 經文段：分隔頁＋逐頁經文＋回應頁 | `zh`、`en`、`ref`、`segments`、`response` |
-| `hymn` | 詩歌標題頁（歌詞留空待人手貼） | `title`、`source`（可選）、`note`（可選） |
+| `hymn` | 詩歌標題頁＋歌詞頁（無歌詞時退回占位頁） | `title`、`source`（可選）、`slides`（或雙語分開 `slides_zh`＋`slides_en`）、`lyrics_status`（`verified`/`draft`/`needs_fix`/`missing`）、`lyrics_url`、`lyrics_note`、`body_size`（可選）、`note`（無歌詞時自訂占位提示） |
 | `sermon` | 講道標題頁（講道圖文頁不屬骨架） | `title`、`speaker` |
 | `creed` | 使徒信經 4 頁（內建固定禮文） | — |
 | `prayers` | 代禱：分隔頁＋每則一頁 | `title_zh`、`title_en`、`items[]`、`body_size`（可選） |
@@ -37,11 +37,19 @@
 | `offering_divider` | 什一奉獻分隔頁 | — |
 | `doxology` | 獻呈分隔頁＋獻禮文固定頁 | — |
 | `announcements` | 家事分享：分隔頁＋分頁 | `title_zh`、`title_en`、`items[]`（**只放粗體／標題標註事項**）、`body_size`（可選）；項目可寫 `{"n": 3, "text": "..."}` 保留程序表原文編號 |
-| `sending` | 差遣詩歌分隔頁 | `placeholder`（可選） |
+| `sending` | 差遣詩歌分隔頁 | `placeholder`（可選；若緊接 `hymn` 項目可設為 `null` 以隱藏「詩歌待補」字樣） |
 | `benediction` | 祝福分隔頁＋祝福啟應文 4 頁 | — |
 | `amen` | 阿們頌固定兩頁：標題頁＋四疊阿們樂譜頁（專用禱告手背景、內建樂譜圖） | `extra`（可選，覆蓋預設出處「《四疊阿們》　普天頌讚第675首」） |
 | `postlude` | 退殿奏樂分隔頁 | `extra`（可選，詩名出處） |
 | `cleanup` | 散場清潔提示中英頁（壓軸） | — |
+
+### hymn 欄位（詩歌與歌詞）
+
+- 始禮詩、敬拜與讚美、奉獻詩歌、差遣詩歌都用 `hymn` 物件（前面放對應分隔頁，如 `divider`、`offering_divider`、`sending`）。序樂同退殿奏樂只放 `divider`／`postlude`，唔出歌詞。
+- 單語詩歌：填入 `"slides": [["句1", "句2", "句3", "句4"], ["句5", "句6"]]`。
+- 雙語詩歌：分開填入 `"slides_zh"` 同 `"slides_en"`，生成器自動**先出全部中文頁，再出全部英文頁**。
+- `lyrics_status`：`"verified"`、`"draft"`、`"needs_fix"` 或 `"missing"`；連同 `lyrics_url`、`lyrics_note` 一併寫入詩歌標題頁嘅 **Speaker Notes（講者備忘）** 供校對，畫面保持乾淨。
+- 若歌詞庫命中 `needs_fix` 或上網搵唔到可靠版本，留空 `slides` 並設定 `lyrics_status` 同 `lyrics_note`，生成器會自動出占位頁並喺 Speaker Notes 註明原因。
 
 ### reading 欄位
 
@@ -69,6 +77,6 @@
 
 差遣詩歌 → 祝福啟應文 → 阿們頌 → 退殿奏樂 → 清潔提示。spec 嘅 `items[]` 必須照實際崇拜次序排列。
 
-## 唔入骨架嘅內容
+## 唔入 PPT 嘅內容
 
-財政報告與戶口、出席人數統計、靈修刊物長文、聯絡地址電郵網址（家事提及除外）、反思問題／筆記欄、聚會海報本身；家事分享入面**非粗體、非標題標註**嘅普通通告（留返喺 PDF）。講道圖文頁、詩歌歌詞頁屬人手處理，骨架只留標題或占位。
+財政報告與戶口、出席人數統計、靈修刊物長文、聯絡地址電郵網址（家事提及除外）、反思問題／筆記欄、聚會海報本身；家事分享入面**非粗體、非標題標註**嘅普通通告（留返喺 PDF）。序樂／退殿奏樂唔出歌詞；講道圖文頁、詩歌專用背景屬人手處理。

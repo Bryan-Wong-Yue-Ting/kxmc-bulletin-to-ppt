@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-崇拜程序表 → 固定格式本地 PPTX 骨架生成器（spec 驅動）。
+崇拜程序表 → 固定格式本地 PPTX 生成器（spec 驅動）。
 
 輸入：一份描述崇拜程序結構的 JSON（schema 見 references/spec-schema.md）。
-輸出：16:9 本地 .pptx 骨架；經文由 RCUV 和合本修訂版（神版）即時抓取，
-歌詞留待人手貼上，固定禮文內建。
+輸出：16:9 本地 .pptx；經文由 RCUV 和合本修訂版（神版）即時抓取，
+詩歌支援直接輸出歌詞頁（配 Speaker Notes 標記校對狀態及來源）或占位頁，固定禮文內建。
 
 用法：
     python3 build_pptx.py --spec program.json --out "output.pptx"
@@ -183,14 +183,103 @@ def divider(prs, zh, en, extra=None, bg_path=None):
     return s
 
 
-def hymn_title(prs, title, source, note=None, bg_path=None):
-    note = note or "【歌詞待補：請人手貼上歌詞】"
+def set_notes(slide, text):
+    if not text:
+        return
+    notes_slide = slide.notes_slide
+    tf = notes_slide.notes_text_frame
+    tf.text = text
+
+
+def _is_mostly_ascii(lines):
+    joined = "".join(lines)
+    if not joined:
+        return False
+    ascii_cnt = sum(1 for ch in joined if ord(ch) < 128)
+    return ascii_cnt / len(joined) > 0.6
+
+
+def _build_hymn_notes(title, source, status, url, lyrics_note):
+    status = (status or "").lower()
+    if status == "verified":
+        header = "[LYRICS: VERIFIED — 已校對]"
+    elif status == "draft":
+        header = "[LYRICS: DRAFT — 新歌待校對]"
+    elif status == "needs_fix":
+        header = "[LYRICS: NEEDS_FIX — 校對未通過，請人手核對]"
+    elif status == "missing":
+        header = "[LYRICS: MISSING — 尚未找到可靠歌詞，請人手補上]"
+    else:
+        return ""
+
+    lines = [header, f"歌名：{title}"]
+    if source:
+        lines.append(f"出處：{source}")
+    if url:
+        lines.append(f"來源：{url}")
+    if lyrics_note:
+        lines.append(f"備註：{lyrics_note}")
+    if status == "draft":
+        lines.append(
+            "校對提示：核對無誤（或直接修改）後，請將 Google Drive "
+            "「03 Lyrics Library/draft/」內對應檔案移至「verified/」；"
+            "如有版本錯誤請移至「needs_fix/」並留備註。"
+        )
+    return "\n".join(lines)
+
+
+def hymn_pages(prs, title, source=None, note=None, slides=None,
+               slides_zh=None, slides_en=None, lyrics_status=None,
+               lyrics_url=None, lyrics_note=None, body_size=None,
+               bg_path=None):
+    # 雙語規則：先全部中文頁，再全部英文頁
+    if slides_zh or slides_en:
+        all_slides = list(slides_zh or []) + list(slides_en or [])
+    else:
+        all_slides = list(slides or [])
+
     s = blank(prs, bg_path)
     lines = [(title, 35, True)]
     if source:
         lines.append((source, 18, False))
-    lines.append((note, 18, False))
+
+    if not all_slides:
+        placeholder = note or "【歌詞待補：請人手貼上歌詞】"
+        lines.append((placeholder, 18, False))
+        add_text(s, lines, Cm(3), Cm(5), Cm(27.87), Cm(9), align=PP_ALIGN.CENTER)
+        effective_status = lyrics_status or "missing"
+        set_notes(s, _build_hymn_notes(
+            title, source, effective_status, lyrics_url, lyrics_note
+        ))
+        return s
+
     add_text(s, lines, Cm(3), Cm(5), Cm(27.87), Cm(9), align=PP_ALIGN.CENTER)
+    set_notes(s, _build_hymn_notes(
+        title, source, lyrics_status, lyrics_url, lyrics_note
+    ))
+
+    # 歌詞頁：每頁 2–4 句置中，沿用通用背景與半透明白色面板
+    for page in all_slides:
+        if isinstance(page, str):
+            page_lines = [ln.strip() for ln in page.splitlines() if ln.strip()]
+        else:
+            page_lines = [str(ln).strip() for ln in page if str(ln).strip()]
+        if not page_lines:
+            continue
+        ps = blank(prs, bg_path)
+        add_text(ps, [(title, 24, True)], Cm(1.5), Cm(0.7), Cm(30.87), Cm(1.5),
+                 align=PP_ALIGN.LEFT)
+        if body_size is not None:
+            sz = body_size
+        elif _is_mostly_ascii(page_lines):
+            max_len = max(len(x) for x in page_lines)
+            sz = 32 if (max_len > 42 or len(page_lines) > 4) else 36
+        else:
+            max_len = max(len(x) for x in page_lines)
+            sz = 36 if (max_len > 18 or len(page_lines) > 4) else 38
+        add_text(ps, [(ln, sz, False) for ln in page_lines],
+                 Cm(2.2), Cm(2.7), Cm(29.4), Cm(14.0),
+                 align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
     return s
 
 
@@ -339,7 +428,20 @@ def build(prs, spec, bg_path):
                           it.get("response", "word"), bg_path=bg_path)
 
         elif t == "hymn":
-            hymn_title(prs, it["title"], it.get("source"), it.get("note"), bg_path)
+            hymn_pages(
+                prs,
+                it["title"],
+                source=it.get("source"),
+                note=it.get("note"),
+                slides=it.get("slides"),
+                slides_zh=it.get("slides_zh"),
+                slides_en=it.get("slides_en"),
+                lyrics_status=it.get("lyrics_status"),
+                lyrics_url=it.get("lyrics_url"),
+                lyrics_note=it.get("lyrics_note"),
+                body_size=it.get("body_size"),
+                bg_path=bg_path,
+            )
 
         elif t == "sermon":
             s = blank(prs, bg_path)
@@ -373,8 +475,9 @@ def build(prs, spec, bg_path):
                                body_size=it.get("body_size", 36), bg_path=bg_path)
 
         elif t == "sending":
-            divider(prs, "差遣詩歌", "SENDING FORTH",
-                    it.get("placeholder", "【詩歌待補：程序表未列明詩名】"), bg_path)
+            extra = (it.get("placeholder") if "placeholder" in it
+                     else "【詩歌待補：程序表未列明詩名】")
+            divider(prs, "差遣詩歌", "SENDING FORTH", extra or None, bg_path)
 
         elif t == "benediction":
             divider(prs, "祝福", "BENEDICTION", bg_path=bg_path)
