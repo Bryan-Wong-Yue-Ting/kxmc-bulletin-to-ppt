@@ -13,7 +13,9 @@
 """
 import argparse
 import json
+import math
 import os
+import re
 import sys
 
 from pptx import Presentation
@@ -303,6 +305,139 @@ def amen_pages(prs, source=None):
                           Cm(33.73), Cm(9.6))
 
 
+# 內容框嚴格收喺白色半透明面板（L=1.71, T=2.34, W=30.25, H=14.78）之內
+BOX_L_CM, BOX_T_CM, BOX_W_CM, BOX_H_CM = 2.0, 2.6, 29.6, 14.2
+BOX_L, BOX_T, BOX_W, BOX_H = Cm(BOX_L_CM), Cm(BOX_T_CM), Cm(BOX_W_CM), Cm(BOX_H_CM)
+FIT_LADDER = (36, 32, 30, 28, 26)
+
+
+def _est_para_lines(text, font_pt, box_w_cm=BOX_W_CM):
+    if not text or not text.strip():
+        return 1
+    usable_w_pt = (box_w_cm - 1.0) * 28.3465
+    # 保守字寬估算（兼顧 PowerPoint Microsoft YaHei 與 Google Slides 替代字體）
+    w = sum((0.62 if ord(ch) < 128 else 1.08) * font_pt for ch in text)
+    return max(1, math.ceil(w / usable_w_pt))
+
+
+def _est_total_lines(paragraphs, font_pt, box_w_cm=BOX_W_CM):
+    total = 0
+    for p in paragraphs:
+        for sub in p.split("\n"):
+            total += _est_para_lines(sub, font_pt, box_w_cm)
+    return total
+
+
+def _fits_box(paragraphs, font_pt, box_w_cm=BOX_W_CM, box_h_cm=BOX_H_CM):
+    usable_h_pt = (box_h_cm - 1.0) * 28.3465
+    # 保守行高估算（1.54× 字號），確保喺 PowerPoint 同 Google Slides 都有底邊留白
+    line_h_pt = font_pt * 1.54
+    return _est_total_lines(paragraphs, font_pt, box_w_cm) * line_h_pt <= usable_h_pt
+
+
+def _pick_font_size(paragraphs, start_size=36, ladder=FIT_LADDER):
+    candidates = [s for s in ladder if s <= start_size]
+    if start_size not in candidates:
+        candidates = [start_size] + candidates
+    for sz in candidates:
+        if _fits_box(paragraphs, sz):
+            return sz
+    return None
+
+
+def _extract_heading_and_body(prefix_num, text):
+    """拆出長項目嘅「編號＋短標題」同「剩餘內文」，用於續頁加上（1/2）。"""
+    clean = text.strip()
+    lines = [ln.strip() for ln in clean.split("\n") if ln.strip()]
+    # 情況 1：首行獨立做標題（例如「【溫馨提示】\n《1》...」）
+    if len(lines) >= 2 and len(lines[0]) <= 32:
+        return f"{prefix_num}. {lines[0]}", lines[1:]
+    # 情況 2：開頭帶【...】括號標題（例如「請留意日期更新了！【摩爾多瓦短宣】...」）
+    m_brk = re.match(r"^([^\n]{0,20}【[^】]{1,28}】)\s*(.*)$", clean, flags=re.S)
+    if m_brk and m_brk.group(2).strip():
+        return f"{prefix_num}. {m_brk.group(1).strip()}", [
+            ln.strip() for ln in m_brk.group(2).strip().split("\n") if ln.strip()
+        ]
+    # 情況 3：開頭 30 字內有冒號標題（例如代禱「為教會……代禱：」）
+    m_col = re.match(r"^([^。！？\n:：]{2,30}[:：])\s*(.*)$", clean, flags=re.S)
+    if m_col and m_col.group(2).strip():
+        return f"{prefix_num}. {m_col.group(1).strip()}", [
+            ln.strip() for ln in m_col.group(2).strip().split("\n") if ln.strip()
+        ]
+    return f"{prefix_num}.", lines
+
+
+def _split_sentences(para):
+    parts = re.findall(r"[^。！？；]+[。！？；]?", para)
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _layout_long_item(prefix_num, text, start_size=36, ladder=FIT_LADDER):
+    """先試縮字（36→32→30→28→26）塞入單頁；26pt 仍爆頁先自動按段／句拆頁並加（1/N）。"""
+    raw_lines = [ln.strip() for ln in text.strip().split("\n") if ln.strip()]
+    if not raw_lines:
+        return [(start_size, [f"{prefix_num}."])]
+    first_para = f"{prefix_num}. {raw_lines[0]}"
+    full_paras = [first_para] + raw_lines[1:]
+    sz = _pick_font_size(full_paras, start_size=start_size, ladder=ladder)
+    if sz is not None:
+        return [(sz, full_paras)]
+
+    # 去到最小字號（26pt）仍然放唔落 → 拆成多頁，頁首保留原編號＋標題（i/N）
+    min_sz = ladder[-1]
+    heading, body_paras = _extract_heading_and_body(prefix_num, text)
+    # 若單一段落太長，預先按句號拆成可組合嘅單位
+    units = []
+    for p in body_paras:
+        if _fits_box([f"{heading}（9/9）", p], min_sz):
+            units.append((p, True))   # True = 獨立段落
+        else:
+            for sent in _split_sentences(p):
+                units.append((sent, False))  # False = 同段分句
+
+    pages_units = []
+    cur = []
+
+    def render_units(u_list):
+        out = []
+        buf = ""
+        for txt, is_para in u_list:
+            if is_para:
+                if buf:
+                    out.append(buf)
+                    buf = ""
+                out.append(txt)
+            else:
+                buf = (buf + txt) if buf else txt
+        if buf:
+            out.append(buf)
+        return out
+
+    # 拆頁時目標字號用較舒適嘅 30pt（唔逼到 26pt），除非單一單位必須用 min_sz
+    split_target = 30 if 30 in ladder else min_sz
+    for u in units:
+        cand = cur + [u]
+        cand_paras = [f"{heading}（9/9）"] + render_units(cand)
+        if _fits_box(cand_paras, split_target):
+            cur = cand
+        elif not cur:
+            cur = [u]
+        else:
+            pages_units.append(render_units(cur))
+            cur = [u]
+    if cur:
+        pages_units.append(render_units(cur))
+
+    total_pages = len(pages_units)
+    result = []
+    for idx, p_body in enumerate(pages_units, 1):
+        p_head = f"{heading}（{idx}/{total_pages}）"
+        page_paras = [p_head] + p_body
+        page_sz = _pick_font_size(page_paras, start_size=start_size, ladder=ladder) or min_sz
+        result.append((page_sz, page_paras))
+    return result
+
+
 def reading_pages(prs, zh, en, ref_text, segments, response="word",
                   per_page=2, bg_path=None):
     divider(prs, zh, en, ref_text, bg_path)
@@ -311,41 +446,62 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
         v = rb.fetch_passage(seg["book"], seg["chapter"], seg["v0"], seg["v1"])
         for num, text in v.items():
             verses.append((f"{seg['chapter']}:{num}", text))
-    for i in range(0, len(verses), per_page):
+
+    # 經文排版：預設每頁 per_page 節，每節之間隔一個空行；
+    # 若兩節加空行喺 36pt 會超出白色面板，自動拆成 1 節 1 頁。
+    i = 0
+    while i < len(verses):
         chunk = verses[i:i + per_page]
+        if len(chunk) > 1:
+            test_lines = []
+            for j, (ref, txt) in enumerate(chunk):
+                if j > 0:
+                    test_lines.append(" ")
+                test_lines.append(f"{ref}　{txt}")
+            if not _fits_box(test_lines, 36):
+                chunk = [verses[i]]
+        i += len(chunk)
+
         s = blank(prs, bg_path)
-        add_text(s, [(ref_text, 30, True)], Cm(1.2), Cm(0.6), Cm(31.56), Cm(2),
+        add_text(s, [(ref_text, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
                  align=PP_ALIGN.LEFT)
-        add_text(s, [(f"{ref}　{text}", 36, False) for ref, text in chunk],
-                 Cm(1.2), Cm(2.8), Cm(31.56), Cm(15.5),
+        display_lines = []
+        for j, (ref, text) in enumerate(chunk):
+            if j > 0:
+                # 每一節之後隔一個空行
+                display_lines.append((" ", 36, False))
+            display_lines.append((f"{ref}　{text}", 36, False))
+        add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
                  align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP)
+
     s = blank(prs, bg_path)
     a, b = RESPONSE.get(response, RESPONSE["word"])
-    add_text(s, [(a, 40, False), (b, 40, False)], Cm(2), Cm(6), Cm(29.87), Cm(7),
+    add_text(s, [(a, 40, False), (b, 40, False)], Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0),
              align=PP_ALIGN.CENTER)
 
 
 def liturgy_pages(prs, title, pages, body_size=36, align=PP_ALIGN.LEFT,
-                  body_top=3.0, body_height=13.0, bg_path=None):
+                  body_top=2.6, body_height=14.2, bg_path=None):
     for body in pages:
         s = blank(prs, bg_path)
         if title:
-            add_text(s, [(title, 28, True)], Cm(1.5), Cm(0.8), Cm(30.87), Cm(2),
+            add_text(s, [(title, 28, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
                      align=PP_ALIGN.LEFT)
-        add_text(s, [(b, body_size, False) for b in body], Cm(1.5), Cm(body_top),
-                 Cm(30.87), Cm(body_height), align=align,
+        add_text(s, [(b, body_size, False) for b in body], BOX_L, Cm(body_top),
+                 BOX_W, Cm(body_height), align=align,
                  anchor=MSO_ANCHOR.MIDDLE)
 
 
 def item_pages(prs, title_zh, title_en, items, body_size=36, bg_path=None):
     divider(prs, title_zh, title_en, bg_path=bg_path)
     for idx, item in enumerate(items, 1):
-        s = blank(prs, bg_path)
-        add_text(s, [(title_zh, 36, True)], Cm(1.2), Cm(0.6), Cm(31.56), Cm(2),
-                 align=PP_ALIGN.LEFT)
-        add_text(s, [(f"{idx}. {item}", body_size, False)], Cm(1.2), Cm(3),
-                 Cm(31.56), Cm(15.5), align=PP_ALIGN.LEFT,
-                 anchor=MSO_ANCHOR.TOP)
+        for page_sz, page_paras in _layout_long_item(idx, item, start_size=body_size):
+            s = blank(prs, bg_path)
+            add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                     align=PP_ALIGN.LEFT)
+            add_text(s, [(p, page_sz, False) for p in page_paras],
+                     BOX_L, BOX_T, BOX_W, BOX_H, align=PP_ALIGN.LEFT,
+                     anchor=MSO_ANCHOR.TOP)
 
 
 def group_short(entries):
@@ -378,15 +534,26 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
         else:
             kept.append((None, it))
     for seq, group in enumerate(group_short(kept), 1):
-        s = blank(prs, bg_path)
-        add_text(s, [(title_zh, 36, True)], Cm(1.2), Cm(0.6), Cm(31.56), Cm(2),
-                 align=PP_ALIGN.LEFT)
-        lines = []
-        for n, text in group:
-            label = f"{n}. {text}" if n is not None else f"{seq}. {text}"
-            lines.append((label, body_size, False))
-        add_text(s, lines, Cm(1.2), Cm(3), Cm(31.56), Cm(15.5),
-                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP)
+        if len(group) == 1:
+            n, text = group[0]
+            num = n if n is not None else seq
+            for page_sz, page_paras in _layout_long_item(num, text, start_size=body_size):
+                s = blank(prs, bg_path)
+                add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                         align=PP_ALIGN.LEFT)
+                add_text(s, [(p, page_sz, False) for p in page_paras],
+                         BOX_L, BOX_T, BOX_W, BOX_H,
+                         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP)
+        else:
+            s = blank(prs, bg_path)
+            add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                     align=PP_ALIGN.LEFT)
+            lines = []
+            for n, text in group:
+                label = f"{n}. {text}" if n is not None else f"{seq}. {text}"
+                lines.append((label, body_size, False))
+            add_text(s, lines, BOX_L, BOX_T, BOX_W, BOX_H,
+                     align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP)
 
 
 # ── 各環節分派 ───────────────────────────────────────────────────────────────
@@ -452,7 +619,7 @@ def build(prs, spec, bg_path):
 
         elif t == "creed":
             liturgy_pages(prs, "使徒信經 THE APOSTLES’ CREED", CREED,
-                          body_size=40, bg_path=bg_path)
+                          body_size=40, align=PP_ALIGN.CENTER, bg_path=bg_path)
 
         elif t == "prayers":
             item_pages(prs, it["title_zh"], it["title_en"], it["items"],
@@ -460,7 +627,7 @@ def build(prs, spec, bg_path):
 
         elif t == "lord_prayer":
             liturgy_pages(prs, "主禱文 THE LORD’S PRAYER", LORD_PRAYER,
-                          body_size=36, bg_path=bg_path)
+                          body_size=36, align=PP_ALIGN.CENTER, bg_path=bg_path)
 
         elif t == "offering_divider":
             divider(prs, "什一奉獻", "OFFERING", bg_path=bg_path)
