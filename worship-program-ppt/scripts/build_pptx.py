@@ -472,7 +472,7 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
                 display_lines.append((" ", 36, False))
             display_lines.append((f"{ref}　{text}", 36, False))
         add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
-                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP)
+                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
 
     s = blank(prs, bg_path)
     a, b = RESPONSE.get(response, RESPONSE["word"])
@@ -543,7 +543,7 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
                          align=PP_ALIGN.LEFT)
                 add_text(s, [(p, page_sz, False) for p in page_paras],
                          BOX_L, BOX_T, BOX_W, BOX_H,
-                         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP)
+                         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
         else:
             s = blank(prs, bg_path)
             add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
@@ -553,7 +553,7 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
                 label = f"{n}. {text}" if n is not None else f"{seq}. {text}"
                 lines.append((label, body_size, False))
             add_text(s, lines, BOX_L, BOX_T, BOX_W, BOX_H,
-                     align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP)
+                     align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
 
 
 # ── 各環節分派 ───────────────────────────────────────────────────────────────
