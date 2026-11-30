@@ -1,0 +1,336 @@
+{
+  "version": "RCUV1",
+  "label": "和合本2010 (和修) (神版)",
+  "books": [
+    {
+      "code": "GEN",
+      "zh": "創世記",
+      "short": "創"
+    },
+    {
+      "code": "EXO",
+      "zh": "出埃及記",
+      "short": "出"
+    },
+    {
+      "code": "LEV",
+      "zh": "利未記",
+      "short": "利"
+    },
+    {
+      "code": "NUM",
+      "zh": "民數記",
+      "short": "民"
+    },
+    {
+      "code": "DEU",
+      "zh": "申命記",
+      "short": "申"
+    },
+    {
+      "code": "JOS",
+      "zh": "約書亞記",
+      "short": "書"
+    },
+    {
+      "code": "JDG",
+      "zh": "士師記",
+      "short": "士"
+    },
+    {
+      "code": "RUT",
+      "zh": "路得記",
+      "short": "得"
+    },
+    {
+      "code": "1SA",
+      "zh": "撒母耳記上",
+      "short": "撒上"
+    },
+    {
+      "code": "2SA",
+      "zh": "撒母耳記下",
+      "short": "撒下"
+    },
+    {
+      "code": "1KI",
+      "zh": "列王紀上",
+      "short": "王上"
+    },
+    {
+      "code": "2KI",
+      "zh": "列王紀下",
+      "short": "王下"
+    },
+    {
+      "code": "1CH",
+      "zh": "歷代志上",
+      "short": "代上"
+    },
+    {
+      "code": "2CH",
+      "zh": "歷代志下",
+      "short": "代下"
+    },
+    {
+      "code": "EZR",
+      "zh": "以斯拉記",
+      "short": "拉"
+    },
+    {
+      "code": "NEH",
+      "zh": "尼希米記",
+      "short": "尼"
+    },
+    {
+      "code": "EST",
+      "zh": "以斯帖記",
+      "short": "斯"
+    },
+    {
+      "code": "JOB",
+      "zh": "約伯記",
+      "short": "伯"
+    },
+    {
+      "code": "PSA",
+      "zh": "詩篇",
+      "short": "詩"
+    },
+    {
+      "code": "PRO",
+      "zh": "箴言",
+      "short": "箴"
+    },
+    {
+      "code": "ECC",
+      "zh": "傳道書",
+      "short": "傳"
+    },
+    {
+      "code": "SNG",
+      "zh": "雅歌",
+      "short": "歌"
+    },
+    {
+      "code": "ISA",
+      "zh": "以賽亞書",
+      "short": "賽"
+    },
+    {
+      "code": "JER",
+      "zh": "耶利米書",
+      "short": "耶"
+    },
+    {
+      "code": "LAM",
+      "zh": "耶利米哀歌",
+      "short": "哀"
+    },
+    {
+      "code": "EZK",
+      "zh": "以西結書",
+      "short": "結"
+    },
+    {
+      "code": "DAN",
+      "zh": "但以理書",
+      "short": "但"
+    },
+    {
+      "code": "HOS",
+      "zh": "何西阿書",
+      "short": "何"
+    },
+    {
+      "code": "JOL",
+      "zh": "約珥書",
+      "short": "珥"
+    },
+    {
+      "code": "AMO",
+      "zh": "阿摩司書",
+      "short": "摩"
+    },
+    {
+      "code": "OBA",
+      "zh": "俄巴底亞書",
+      "short": "俄"
+    },
+    {
+      "code": "JON",
+      "zh": "約拿書",
+      "short": "拿"
+    },
+    {
+      "code": "MIC",
+      "zh": "彌迦書",
+      "short": "彌"
+    },
+    {
+      "code": "NAM",
+      "zh": "那鴻書",
+      "short": "鴻"
+    },
+    {
+      "code": "HAB",
+      "zh": "哈巴谷書",
+      "short": "哈"
+    },
+    {
+      "code": "ZEP",
+      "zh": "西番雅書",
+      "short": "番"
+    },
+    {
+      "code": "HAG",
+      "zh": "哈該書",
+      "short": "該"
+    },
+    {
+      "code": "ZEC",
+      "zh": "撒迦利亞書",
+      "short": "亞"
+    },
+    {
+      "code": "MAL",
+      "zh": "瑪拉基書",
+      "short": "瑪"
+    },
+    {
+      "code": "MAT",
+      "zh": "馬太福音",
+      "short": "太"
+    },
+    {
+      "code": "MRK",
+      "zh": "馬可福音",
+      "short": "可"
+    },
+    {
+      "code": "LUK",
+      "zh": "路加福音",
+      "short": "路"
+    },
+    {
+      "code": "JHN",
+      "zh": "約翰福音",
+      "short": "約"
+    },
+    {
+      "code": "ACT",
+      "zh": "使徒行傳",
+      "short": "徒"
+    },
+    {
+      "code": "ROM",
+      "zh": "羅馬書",
+      "short": "羅"
+    },
+    {
+      "code": "1CO",
+      "zh": "哥林多前書",
+      "short": "林前"
+    },
+    {
+      "code": "2CO",
+      "zh": "哥林多後書",
+      "short": "林後"
+    },
+    {
+      "code": "GAL",
+      "zh": "加拉太書",
+      "short": "加"
+    },
+    {
+      "code": "EPH",
+      "zh": "以弗所書",
+      "short": "弗"
+    },
+    {
+      "code": "PHP",
+      "zh": "腓立比書",
+      "short": "腓"
+    },
+    {
+      "code": "COL",
+      "zh": "歌羅西書",
+      "short": "西"
+    },
+    {
+      "code": "1TH",
+      "zh": "帖撒羅尼迦前書",
+      "short": "帖前"
+    },
+    {
+      "code": "2TH",
+      "zh": "帖撒羅尼迦後書",
+      "short": "帖後"
+    },
+    {
+      "code": "1TI",
+      "zh": "提摩太前書",
+      "short": "提前"
+    },
+    {
+      "code": "2TI",
+      "zh": "提摩太後書",
+      "short": "提後"
+    },
+    {
+      "code": "TIT",
+      "zh": "提多書",
+      "short": "多"
+    },
+    {
+      "code": "PHM",
+      "zh": "腓利門書",
+      "short": "門"
+    },
+    {
+      "code": "HEB",
+      "zh": "希伯來書",
+      "short": "來"
+    },
+    {
+      "code": "JAS",
+      "zh": "雅各書",
+      "short": "雅"
+    },
+    {
+      "code": "1PE",
+      "zh": "彼得前書",
+      "short": "彼前"
+    },
+    {
+      "code": "2PE",
+      "zh": "彼得後書",
+      "short": "彼後"
+    },
+    {
+      "code": "1JN",
+      "zh": "約翰一書",
+      "short": "約一"
+    },
+    {
+      "code": "2JN",
+      "zh": "約翰二書",
+      "short": "約二"
+    },
+    {
+      "code": "3JN",
+      "zh": "約翰三書",
+      "short": "約三"
+    },
+    {
+      "code": "JUD",
+      "zh": "猶大書",
+      "short": "猶"
+    },
+    {
+      "code": "REV",
+      "zh": "啟示錄",
+      "short": "啟|2|1|1"
+    }
+  ]
+}
