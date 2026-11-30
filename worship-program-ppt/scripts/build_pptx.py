@@ -176,10 +176,10 @@ def blank(prs, bg_path, panel=True):
 # ── 頁型 ─────────────────────────────────────────────────────────────────────
 def divider(prs, zh, en, extra=None, bg_path=None):
     s = blank(prs, bg_path)
-    lines = [(zh, 54, True), (en, 28, False)]
+    lines = [(zh, 56, True), (en, 28, False)]
     if extra:
         lines.append((extra, 28, True))
-    add_text(s, lines, Cm(2), Cm(5.5), Cm(29.87), Cm(8), align=PP_ALIGN.CENTER)
+    add_text(s, lines, Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0), align=PP_ALIGN.CENTER)
     return s
 
 
@@ -239,21 +239,21 @@ def hymn_pages(prs, title, source=None, note=None, slides=None,
         all_slides = list(slides or [])
 
     s = blank(prs, bg_path)
-    lines = [(title, 35, True)]
+    lines = [(title, 56, True)]
     if source:
         lines.append((source, 18, False))
 
     if not all_slides:
         placeholder = note or "【歌詞待補：請人手貼上歌詞】"
         lines.append((placeholder, 18, False))
-        add_text(s, lines, Cm(3), Cm(5), Cm(27.87), Cm(9), align=PP_ALIGN.CENTER)
+        add_text(s, lines, Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0), align=PP_ALIGN.CENTER)
         effective_status = lyrics_status or "missing"
         set_notes(s, _build_hymn_notes(
             title, source, effective_status, lyrics_url, lyrics_note
         ))
         return s
 
-    add_text(s, lines, Cm(3), Cm(5), Cm(27.87), Cm(9), align=PP_ALIGN.CENTER)
+    add_text(s, lines, Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0), align=PP_ALIGN.CENTER)
     set_notes(s, _build_hymn_notes(
         title, source, lyrics_status, lyrics_url, lyrics_note
     ))
@@ -289,7 +289,7 @@ def amen_pages(prs, source=None):
     s = prs.slides.add_slide(prs.slide_layouts[6])
     apply_bg(s, AMEN_BG, 70000)
     filled_rect(s, Cm(0.18), Cm(5.93), Cm(18.5), Cm(7.2), 56000)
-    add_text(s, [("阿們頌", 50, True), ("FOURFOLD AMEN", 50, True)],
+    add_text(s, [("阿們頌", 56, True), ("FOURFOLD AMEN", 50, True)],
              Cm(0.18), Cm(5.93), Cm(18.5), Cm(7.2), align=PP_ALIGN.CENTER)
 
     # 第二頁：樂譜
@@ -446,9 +446,9 @@ def build(prs, spec, bg_path):
         elif t == "sermon":
             s = blank(prs, bg_path)
             add_text(s, [
-                ("宣講主道", 50, True), ("SERMON", 28, False),
+                ("宣講主道", 56, True), ("SERMON", 28, False),
                 (it["title"], 40, True), (it.get("speaker", ""), 28, False),
-            ], Cm(2), Cm(5), Cm(29.87), Cm(9), align=PP_ALIGN.CENTER)
+            ], Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0), align=PP_ALIGN.CENTER)
 
         elif t == "creed":
             liturgy_pages(prs, "使徒信經 THE APOSTLES’ CREED", CREED,
