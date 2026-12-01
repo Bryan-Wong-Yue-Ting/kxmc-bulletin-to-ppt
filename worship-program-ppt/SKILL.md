@@ -11,9 +11,13 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
 
 ## 工作流程
 
-1. **選取並提取程序表內容**：
-   - 一律選用當週日期、**版本號最大**嘅粵語 Bulletin（例如 `v2` 優先於初版／草稿），把完整檔名填入 `meta.bulletin_file`（會自動寫入第 1 頁封面 Speaker Notes）。
+1. **選取並提取程序表內容（只做粵語崇拜，唔做國語堂）**：
+   - **跨月取檔規則**：每逢星期六 10:00 後於 Google Drive `Bulletin` 資料夾**同時掃描「本月」同「下月」兩個 `YYYY-MM` 子資料夾**（避免月尾 Bulletin 放咗去下個月），以檔名日期（`DD.MM.YYYY`）篩選**粵語**程序表（`粵_`），揀**版本號最大**嘅一份（`v2` > `v1` > 無版號 > 草稿）；如果搵唔到就喺 `HANDOFF` 寫明。
+   - 把完整 Bulletin 檔名填入 `meta.bulletin_file`（會自動寫入第 1 頁封面 Speaker Notes）。
    - 用 PDF／文件工具讀取程序表，識別崇拜次序、環節、詩名出處、經文參考、代禱事項、家事消息（核對粗體／【】標題）。
+   - **特別節期偵測與主動詢問**：如發現程序表有任何**同平時唔一樣嘅環節**（例如將臨期啓應宣召、燃點將臨期蠟燭、聖餐、洗禮／入會禮、棕枝主日、受苦節、復活節、聖靈降臨節、聯合崇拜，或任何只有環節名但無正文嘅項目）：
+     - 先查 `references/seasonal-liturgy.json`（已預存 2026 將臨期／聖誕期 5 個主日 `week: 1..5`，可用 `{"type": "advent", "week": N}` 直接套用）並告知 Bryan 已載入哪一週；
+     - 若庫內未預存，**必須主動通知並詢問 Bryan**「係咪特別節期需要另外安排特別禮文／經文？」，取得原文後先完成最終初稿（特別節期禱文由 Bryan 負責，Franky 唔會處理亦唔會校對）。
 2. **處理詩歌歌詞（始禮詩、敬拜與讚美、奉獻詩歌、差遣詩歌）**：
    - 序樂（PRELUDE）同退殿奏樂（POSTLUDE）只需分隔頁，唔排歌詞；獻禮文與阿們頌用內建固定禮文／樂譜。
    - **步驟 A — 查共用歌詞庫**：對每首需要歌詞嘅歌，執行 `scripts/lyrics_lib.py lookup --title "<歌名>" --source "<出處>"` 查詢 Google Drive「`03 Lyrics Library`」（單層資料夾，按檔名前綴分辨狀態）：
@@ -47,6 +51,7 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
 - **JSON 欄位、環節類型、家事配對規則**：`references/spec-schema.md`
 - **歌詞庫檔名前綴規範、可靠來源次序、Google Doc 模板與 `lyrics_lib.py` 用法**：`references/lyrics-library-format.md`
 - **固定禮文原文（信經、主禱文、獻禮文、祝福）**：`references/liturgy.md`
+- **特別節期禮文庫（2026 將臨期／聖誕期 5 主日與偵測規則）**：`references/seasonal-liturgy.md` 及 `references/seasonal-liturgy.json`
 - **經文 helper**：`scripts/rcuv_bible.py`，書卷對照 `scripts/rcuv_books.json`；來源 RCUV 神版 `https://rcuv.hkbs.org.hk/`。
 - **歌詞庫 helper**：`scripts/lyrics_lib.py`，對接 Google Drive「`03 Lyrics Library`」（單層資料夾＋`verified_` / `draft_` / `need_fix_` 前綴）。
 

@@ -37,6 +37,7 @@ SLIDE_H = Cm(19.05)
 DEFAULT_BG = os.path.join(HERE, "..", "assets", "bg_sunrise.png")
 AMEN_BG = os.path.join(HERE, "..", "assets", "bg_amen.png")
 AMEN_SCORE = os.path.join(HERE, "..", "assets", "amen_score.png")
+SEASONAL_LITURGY_PATH = os.path.join(HERE, "..", "references", "seasonal-liturgy.json")
 
 # ── 固定禮文（照手做版本原文；變動時以 references/liturgy.md 為準）─────────────
 CREED = [
@@ -572,6 +573,53 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
                      align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
 
 
+def responsive_pages(prs, title_zh, title_en, pages, subtitle=None,
+                     header_text=None, body_size=36, bg_path=None):
+    """通用啓應宣召／特別節期禮文：分隔頁＋逐頁啓應（自動微調字號、上下置中）。"""
+    divider(prs, title_zh, title_en, subtitle, bg_path)
+    hdr = header_text or (f"{title_zh}（{subtitle}）" if subtitle else title_zh)
+    for page in pages:
+        page_lines = ([page] if isinstance(page, str) else list(page))
+        sz = _pick_font_size(page_lines, start_size=body_size) or FIT_LADDER[-1]
+        s = blank(prs, bg_path)
+        add_text(s, [(hdr, 28, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                 align=PP_ALIGN.LEFT)
+        add_text(s, [(ln, sz, False) for ln in page_lines],
+                 BOX_L, BOX_T, BOX_W, BOX_H,
+                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+
+
+def advent_pages(prs, week=None, date=None, season="advent_2026", bg_path=None):
+    """載入 references/seasonal-liturgy.json 內嘅將臨期／聖誕期啓應宣召＋燃點蠟燭頁。"""
+    with open(SEASONAL_LITURGY_PATH, encoding="utf-8") as f:
+        data = json.load(f)
+    entries = data.get(season, [])
+    chosen = None
+    for entry in entries:
+        if week is not None and entry.get("week") == week:
+            chosen = entry
+            break
+        if date is not None and entry.get("date") == date:
+            chosen = entry
+            break
+    if chosen is None:
+        raise ValueError(
+            f"seasonal-liturgy.json 找不到節期禮文：season={season}, week={week}, date={date}"
+        )
+    sub = f"{chosen['label']} — {chosen['theme']}"
+    responsive_pages(
+        prs,
+        chosen["title_zh"],
+        chosen["title_en"],
+        chosen["pages"],
+        subtitle=sub,
+        header_text=f"{chosen['title_zh']}（{chosen['label']}）",
+        body_size=36,
+        bg_path=bg_path,
+    )
+    divider(prs, chosen["candle_zh"], chosen["candle_en"], chosen["candle_desc"], bg_path)
+
+
 # ── 各環節分派 ───────────────────────────────────────────────────────────────
 def build(prs, spec, bg_path):
     meta = spec.get("meta", {})
@@ -607,6 +655,27 @@ def build(prs, spec, bg_path):
 
         elif t == "divider":
             divider(prs, it["zh"], it["en"], it.get("extra"), bg_path)
+
+        elif t == "advent":
+            advent_pages(
+                prs,
+                week=it.get("week"),
+                date=it.get("date"),
+                season=it.get("season", "advent_2026"),
+                bg_path=bg_path,
+            )
+
+        elif t == "responsive":
+            responsive_pages(
+                prs,
+                it["zh"],
+                it["en"],
+                it["pages"],
+                subtitle=it.get("subtitle"),
+                header_text=it.get("header"),
+                body_size=it.get("body_size", 36),
+                bg_path=bg_path,
+            )
 
         elif t == "reading":
             reading_pages(prs, it["zh"], it["en"], it["ref"], it["segments"],
