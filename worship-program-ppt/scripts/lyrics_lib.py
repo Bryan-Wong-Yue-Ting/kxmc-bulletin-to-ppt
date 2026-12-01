@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Google Drive「03 Lyrics Library」歌詞庫讀寫與解析工具。
+Google Drive「03 Lyrics Library」歌詞庫讀寫與解析工具（單層資料夾＋檔名前綴模式）。
 
-資料夾結構（位於 03 Lyrics Library 之下）：
-  - verified/   已校對成功嘅歌詞（自動化優先讀取，100% 信任）
-  - draft/      自動化上網新搵嘅歌詞（待 Franky／人手校對，附來源 URL）
-  - needs_fix/  校對失敗／譯本唔啱嘅歌詞（自動化唔會當正確歌詞重用）
+所有歌曲 Google Doc 統一放在「03 Lyrics Library」同一層資料夾，以檔名前綴分辨狀態：
+  - verified_   已校對成功嘅歌詞（自動化最優先讀取，100% 信任）
+  - draft_      自動化上網新搵嘅歌詞（待 AI／人手校對，附來源 URL）
+  - need_fix_   校對失敗／譯本唔啱嘅歌詞（自動化唔會當正確歌詞重用；同時兼容 needs_fix_）
 
-每個檔案為 Google Doc（方便人類喺瀏覽器直接修改），格式見
+範例檔名：
+  - verified_《本分歌》普天頌讚第 397 首
+  - draft_《奇異恩典》美樂頌第 50 首
+  - need_fix_《某詩歌》某詩集
+
+每個檔案為 Google Doc（保留完整 version history，方便直接修改），格式見
 references/lyrics-library-format.md。
 
 用法：
-    python3 lyrics_lib.py init
     python3 lyrics_lib.py list
     python3 lyrics_lib.py lookup --title "奇異恩典" --source "美樂頌第 50 首"
     python3 lyrics_lib.py save-draft --json song.json
@@ -23,15 +27,16 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 
 DEFAULT_LIBRARY_ID = os.environ.get(
     "LYRICS_LIBRARY_FOLDER_ID", "1--4D59cRniKPCQWby8ldmy7jjtb-7aWR"
 )
-SUBFOLDERS = ("verified", "draft", "needs_fix")
 GDOC_MIME = "application/vnd.google-apps.document"
 FOLDER_MIME = "application/vnd.google-apps.folder"
+
+STATUS_PRIORITY = ("verified", "draft", "need_fix")
+PREFIX_RE = re.compile(r"^(verified|draft|needs?_fix)[_\-\s]+", re.IGNORECASE)
 
 
 def run_gdrive(args):
@@ -53,40 +58,21 @@ def gdrive_ls(folder_id):
     return json.loads(text)
 
 
-def ensure_subfolders(library_id=DEFAULT_LIBRARY_ID, create_missing=False):
-    entries = gdrive_ls(library_id)
-    folders = {}
-    loose_files = []
-    for item in entries:
-        if item.get("mimeType") == FOLDER_MIME:
-            name = item.get("name", "").strip().lower()
-            if name in SUBFOLDERS:
-                folders[name] = item["id"]
-        else:
-            loose_files.append(item)
-
-    if create_missing:
-        created_any = False
-        for name in SUBFOLDERS:
-            if name not in folders:
-                run_gdrive(["mutate", "mkdir", name, "--parent", library_id])
-                created_any = True
-        if created_any:
-            entries = gdrive_ls(library_id)
-            for item in entries:
-                if item.get("mimeType") == FOLDER_MIME:
-                    name = item.get("name", "").strip().lower()
-                    if name in SUBFOLDERS:
-                        folders[name] = item["id"]
-
-    return folders, loose_files
+def normalize_status(raw):
+    s = (raw or "").strip().lower()
+    if s == "verified":
+        return "verified"
+    if s == "draft":
+        return "draft"
+    if s in ("need_fix", "needs_fix"):
+        return "need_fix"
+    return "draft"
 
 
 def normalize_key(text):
     if not text:
         return ""
     s = text.strip()
-    # 移除書名號、括號裝飾與空白，統一小寫
     s = re.sub(r"[《》〈〉「」『』\[\]()（）\s　·•,，.。:：;；!！?？\-–—_]+", "", s)
     return s.lower()
 
@@ -100,24 +86,43 @@ def strip_book_marks(text):
     return s
 
 
-def make_doc_name(title, source=None):
-    clean_title = strip_book_marks(title)
-    clean_source = (source or "").strip()
-    # 避免檔名出現斜線
-    clean_title = clean_title.replace("/", "／")
-    clean_source = clean_source.replace("/", "／")
+def make_doc_name(title, source=None, status="draft"):
+    """產生標準檔名，例如：draft_《奇異恩典》美樂頌第 50 首。"""
+    prefix = normalize_status(status)
+    clean_title = strip_book_marks(title).replace("/", "／")
+    clean_source = (source or "").strip().replace("/", "／")
     if clean_source:
-        return f"{clean_title}（{clean_source}）"
-    return clean_title
+        return f"{prefix}_《{clean_title}》{clean_source}"
+    return f"{prefix}_《{clean_title}》"
 
 
-def split_doc_name(name):
-    """從檔名拆出 (title, source)，支援「歌名（出處）」或純「歌名」。"""
+def parse_doc_name(name):
+    """從檔名拆出 (status_from_prefix, title, source)。
+
+    支援格式：
+    - verified_《奇異恩典》美樂頌第 50 首
+    - draft_《誰是主角》香港基督徒音樂事工協會
+    - draft_奇異恩典（美樂頌第 50 首）
+    - 奇異恩典（美樂頌第 50 首）
+    """
     base = re.sub(r"\.(txt|md)$", "", name.strip(), flags=re.IGNORECASE)
-    m = re.match(r"^(.*?)[（(]([^（）()]+)[）)]$", base)
-    if m:
-        return m.group(1).strip(), m.group(2).strip()
-    return base, ""
+    status = None
+    m_pre = PREFIX_RE.match(base)
+    if m_pre:
+        status = normalize_status(m_pre.group(1))
+        base = base[m_pre.end():].strip()
+
+    # 格式 1：《歌名》出處
+    m_book = re.match(r"^《([^》]+)》\s*(.*)$", base)
+    if m_book:
+        return status, m_book.group(1).strip(), m_book.group(2).strip()
+
+    # 格式 2：歌名（出處）
+    m_paren = re.match(r"^(.*?)[（(]([^（）()]+)[）)]$", base)
+    if m_paren:
+        return status, m_paren.group(1).strip(), m_paren.group(2).strip()
+
+    return status, base, ""
 
 
 def parse_lyrics_text(raw_text):
@@ -276,7 +281,7 @@ def format_lyrics_text(song):
         "中英雙語" if (slides_zh and slides_en) else
         ("English" if slides_en and not slides_zh else "中文")
     )
-    status = song.get("status") or "draft"
+    status = normalize_status(song.get("status") or "draft")
     url = (song.get("url") or "").strip()
     note = (song.get("note") or "").strip()
 
@@ -336,17 +341,19 @@ def fetch_file_text(file_id, mime_type):
 
 
 def list_all_songs(library_id=DEFAULT_LIBRARY_ID):
-    folders, loose_files = ensure_subfolders(library_id, create_missing=False)
-    result = {name: [] for name in SUBFOLDERS}
-    result["root"] = loose_files
-    for name in SUBFOLDERS:
-        fid = folders.get(name)
-        if fid:
-            items = gdrive_ls(fid)
-            result[name] = [
-                it for it in items if it.get("mimeType") != FOLDER_MIME
-            ]
-    return folders, result
+    """列出 03 Lyrics Library 根目錄內全部歌曲，並按檔名前綴分桶。"""
+    entries = gdrive_ls(library_id)
+    buckets = {k: [] for k in STATUS_PRIORITY}
+    buckets["unprefixed"] = []
+    for item in entries:
+        if item.get("mimeType") == FOLDER_MIME:
+            continue
+        st, _, _ = parse_doc_name(item.get("name", ""))
+        if st in buckets:
+            buckets[st].append(item)
+        else:
+            buckets["unprefixed"].append(item)
+    return buckets
 
 
 def match_candidates(files, target_title, target_source):
@@ -356,12 +363,11 @@ def match_candidates(files, target_title, target_source):
     title_only = []
     for f in files:
         fname = f.get("name", "")
-        ft, fs = split_doc_name(fname)
+        _, ft, fs = parse_doc_name(fname)
         ft_key = normalize_key(ft)
         fs_key = normalize_key(fs)
         if not ft_key:
             continue
-        # 支援完整歌名符合，或者雙語檔名包含純中文歌名
         title_hit = (ft_key == t_key) or (t_key and t_key in ft_key) or (ft_key in t_key)
         if not title_hit:
             continue
@@ -375,28 +381,25 @@ def match_candidates(files, target_title, target_source):
 
 
 def lookup_song(title, source=None, library_id=DEFAULT_LIBRARY_ID):
-    _, all_songs = list_all_songs(library_id)
+    buckets = list_all_songs(library_id)
 
-    search_order = ["verified", "draft", "needs_fix", "root"]
-    for bucket in search_order:
-        matches = match_candidates(all_songs.get(bucket, []), title, source)
+    for bucket in ("verified", "draft", "need_fix", "unprefixed"):
+        matches = match_candidates(buckets.get(bucket, []), title, source)
         if not matches:
             continue
         chosen, source_mismatch = matches[0]
         raw_text = fetch_file_text(chosen["id"], chosen.get("mimeType", ""))
         parsed = parse_lyrics_text(raw_text)
 
-        # 資料夾位置為主狀態；若位於 root 就按檔內狀態決定
-        if bucket in SUBFOLDERS:
+        # 檔名前綴為主狀態；若未加前綴，以檔內「狀態：」為後備
+        if bucket in STATUS_PRIORITY:
             status = bucket
         else:
-            ds = (parsed.get("doc_status") or "").lower()
-            status = ds if ds in SUBFOLDERS else "draft"
+            status = normalize_status(parsed.get("doc_status") or "draft")
 
         return {
             "found": True,
             "status": status,
-            "folder": bucket,
             "file_id": chosen["id"],
             "file_name": chosen["name"],
             "source_mismatch": source_mismatch,
@@ -422,15 +425,13 @@ def lookup_song(title, source=None, library_id=DEFAULT_LIBRARY_ID):
 
 
 def save_draft(song, library_id=DEFAULT_LIBRARY_ID):
-    folders, _ = ensure_subfolders(library_id, create_missing=True)
-    draft_id = folders["draft"]
-    doc_name = make_doc_name(song.get("title", ""), song.get("source"))
+    doc_name = make_doc_name(song.get("title", ""), song.get("source"), status="draft")
     song_copy = dict(song)
     song_copy["status"] = "draft"
     content = format_lyrics_text(song_copy)
 
-    # 檢查 draft/ 入面係咪已經有同名檔案，有就原地 update，避免重複
-    existing = gdrive_ls(draft_id)
+    # 檢查根目錄係咪已經有同名 draft_ 檔案，有就原地 update（保留 Google Doc version history）
+    existing = gdrive_ls(library_id)
     existing_match = None
     for item in existing:
         if item.get("name") == doc_name and item.get("mimeType") != FOLDER_MIME:
@@ -453,18 +454,17 @@ def save_draft(song, library_id=DEFAULT_LIBRARY_ID):
         else:
             run_gdrive([
                 "mutate", "upload", tmp_path,
-                "--parent", draft_id,
+                "--parent", library_id,
                 "--mime-type", GDOC_MIME,
             ])
-            # 重新列出 draft/ 搵返啱啱上傳嘅檔案 ID
-            after = gdrive_ls(draft_id)
+            after = gdrive_ls(library_id)
             res = None
             for item in after:
                 if item.get("name") in (doc_name, f"{doc_name}.txt"):
                     res = item
                     break
             if res is None:
-                raise RuntimeError(f"Uploaded draft not found in folder: {doc_name}")
+                raise RuntimeError(f"Uploaded draft not found in library: {doc_name}")
             if res.get("name", "").endswith(".txt"):
                 run_gdrive(["mutate", "rename", res["id"], doc_name])
                 res["name"] = doc_name
@@ -472,7 +472,6 @@ def save_draft(song, library_id=DEFAULT_LIBRARY_ID):
 
         return {
             "action": action,
-            "folder": "draft",
             "file_id": res["id"],
             "file_name": res.get("name", doc_name),
             "mime_type": res.get("mimeType", GDOC_MIME),
@@ -485,21 +484,20 @@ def save_draft(song, library_id=DEFAULT_LIBRARY_ID):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="03 Lyrics Library 歌詞庫管理工具")
+    ap = argparse.ArgumentParser(description="03 Lyrics Library 歌詞庫管理工具（檔名前綴模式）")
     ap.add_argument(
         "--folder-id", default=DEFAULT_LIBRARY_ID,
         help="Google Drive 03 Lyrics Library folder ID",
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("init", help="建立 verified / draft / needs_fix 子資料夾")
-    sub.add_parser("list", help="列出歌詞庫內所有歌曲")
+    sub.add_parser("list", help="列出歌詞庫內所有歌曲（按檔名前綴分類）")
 
     p_lookup = sub.add_parser("lookup", help="按歌名及出處查詢歌詞庫")
     p_lookup.add_argument("--title", required=True, help="歌名")
     p_lookup.add_argument("--source", default="", help="詩集／版權出處")
 
-    p_save = sub.add_parser("save-draft", help="將新歌草稿存成 Google Doc 放入 draft/")
+    p_save = sub.add_parser("save-draft", help="將新歌草稿存成 draft_ Google Doc 放入 03 Lyrics Library")
     p_save.add_argument("--json", required=True, help="歌曲 JSON 檔路徑")
 
     p_parse = sub.add_parser("parse", help="解析本地歌詞純文字檔為 JSON")
@@ -510,20 +508,15 @@ def main():
 
     args = ap.parse_args()
 
-    if args.cmd == "init":
-        folders, _ = ensure_subfolders(args.folder_id, create_missing=True)
-        print(json.dumps({"library_id": args.folder_id, "subfolders": folders},
-                         ensure_ascii=False, indent=2))
-
-    elif args.cmd == "list":
-        folders, songs = list_all_songs(args.folder_id)
+    if args.cmd == "list":
+        songs = list_all_songs(args.folder_id)
         summary = {
             k: [{"id": x["id"], "name": x["name"], "mimeType": x.get("mimeType")}
                 for x in v]
             for k, v in songs.items()
         }
-        print(json.dumps({"library_id": args.folder_id, "subfolders": folders,
-                          "songs": summary}, ensure_ascii=False, indent=2))
+        print(json.dumps({"library_id": args.folder_id, "songs": summary},
+                         ensure_ascii=False, indent=2))
 
     elif args.cmd == "lookup":
         res = lookup_song(args.title, args.source, library_id=args.folder_id)

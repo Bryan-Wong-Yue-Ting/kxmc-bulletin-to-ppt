@@ -12,13 +12,14 @@
     "occasion": "崇拜場合，如「粵語主日崇拜」",
     "date": "日期時間，如「二零二六年十月二十五日　下午一時三十分」",
     "chairman": "主席（可省略）",
-    "preacher": "講員（可省略）"
+    "preacher": "講員（可省略）",
+    "bulletin_file": "所用嘅 Bulletin 檔名（例如「29.11.2026 粵_主日崇拜程序表 v2.pdf」，自動寫入第 1 頁 Speaker Notes）"
   },
   "items": [ { "type": "..." } ]
 }
 ```
 
-封面只放主席、講員；讀經、領詩、司琴、招待等不上封面。
+封面只放主席、講員；讀經、領詩、司琴、招待等不上封面。`bulletin_file` 會寫入第 1 頁（封面）嘅 **Speaker Notes** 供校對核實版本。
 
 ## items 環節類型
 
@@ -29,7 +30,7 @@
 | `silence` | 肅靜提示中英頁 | — |
 | `divider` | 環節分隔頁 | `zh`、`en`、`extra`（可選，副題／詩名出處） |
 | `reading` | 經文段：分隔頁＋逐頁經文＋回應頁 | `zh`、`en`、`ref`、`segments`、`response` |
-| `hymn` | 詩歌標題頁＋歌詞頁（無歌詞時退回占位頁） | `title`、`source`（可選）、`slides`（或雙語分開 `slides_zh`＋`slides_en`）、`lyrics_status`（`verified`/`draft`/`needs_fix`/`missing`）、`lyrics_url`、`lyrics_note`、`body_size`（可選）、`note`（無歌詞時自訂占位提示） |
+| `hymn` | 詩歌標題頁＋歌詞頁（無歌詞時退回占位頁） | `title`、`source`（可選）、`slides`（或雙語分開 `slides_zh`＋`slides_en`）、`lyrics_status`（`verified`/`draft`/`need_fix`/`missing`）、`lyrics_url`、`lyrics_note`、`body_size`（可選）、`note`（無歌詞時自訂占位提示） |
 | `sermon` | 講道標題頁（講道圖文頁不屬骨架） | `title`、`speaker` |
 | `creed` | 使徒信經 4 頁（內建固定禮文） | — |
 | `prayers` | 代禱：分隔頁＋每則一頁 | `title_zh`、`title_en`、`items[]`、`body_size`（可選） |
@@ -48,8 +49,8 @@
 - 始禮詩、敬拜與讚美、奉獻詩歌、差遣詩歌都用 `hymn` 物件（前面放對應分隔頁，如 `divider`、`offering_divider`、`sending`）。序樂同退殿奏樂只放 `divider`／`postlude`，唔出歌詞。
 - 單語詩歌：填入 `"slides": [["句1", "句2", "句3", "句4"], ["句5", "句6"]]`。
 - 雙語詩歌：分開填入 `"slides_zh"` 同 `"slides_en"`，生成器自動**先出全部中文頁，再出全部英文頁**。
-- `lyrics_status`：`"verified"`、`"draft"`、`"needs_fix"` 或 `"missing"`；連同 `lyrics_url`、`lyrics_note` 一併寫入詩歌標題頁嘅 **Speaker Notes（講者備忘）** 供校對，畫面保持乾淨。
-- 若歌詞庫命中 `needs_fix` 或上網搵唔到可靠版本，留空 `slides` 並設定 `lyrics_status` 同 `lyrics_note`，生成器會自動出占位頁並喺 Speaker Notes 註明原因。
+- `lyrics_status`：`"verified"`、`"draft"`、`"need_fix"` 或 `"missing"`；連同 `lyrics_url`、`lyrics_note` 一併寫入詩歌標題頁嘅 **Speaker Notes（講者備忘）** 供校對，畫面保持乾淨。
+- 若歌詞庫命中 `need_fix_` 或上網搵唔到可靠版本，留空 `slides` 並設定 `lyrics_status` 同 `lyrics_note`，生成器會自動出占位頁並喺 Speaker Notes 註明原因。
 
 ### reading 欄位
 

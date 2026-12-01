@@ -201,14 +201,29 @@ def _is_mostly_ascii(lines):
     return ascii_cnt / len(joined) > 0.6
 
 
+def _format_hymn_title_lines(title):
+    """若歌名同時包含中文與英文（如《期望已久主你來臨 Come, Thou Long-Expected Jesus》），
+    拆成中文主標題（56pt）＋英文副標題（36pt），避免書名號「》」孤立換行。"""
+    raw = title.strip()
+    has_book = raw.startswith("《") and raw.endswith("》")
+    inner = raw[1:-1].strip() if has_book else raw
+    m = re.match(r"^([^\x00-\x7F]+?)\s+([A-Za-z][A-Za-z0-9\s,'’\-–—!?().]+)$", inner)
+    if m:
+        zh = m.group(1).strip()
+        en = m.group(2).strip()
+        zh_line = f"《{zh}》" if has_book else zh
+        return [(zh_line, 56, True), (en, 36, True)]
+    return [(raw, 56, True)]
+
+
 def _build_hymn_notes(title, source, status, url, lyrics_note):
     status = (status or "").lower()
     if status == "verified":
         header = "[LYRICS: VERIFIED — 已校對]"
     elif status == "draft":
         header = "[LYRICS: DRAFT — 新歌待校對]"
-    elif status == "needs_fix":
-        header = "[LYRICS: NEEDS_FIX — 校對未通過，請人手核對]"
+    elif status in ("need_fix", "needs_fix"):
+        header = "[LYRICS: NEED_FIX — 校對未通過，請人手核對]"
     elif status == "missing":
         header = "[LYRICS: MISSING — 尚未找到可靠歌詞，請人手補上]"
     else:
@@ -224,8 +239,8 @@ def _build_hymn_notes(title, source, status, url, lyrics_note):
     if status == "draft":
         lines.append(
             "校對提示：核對無誤（或直接修改）後，請將 Google Drive "
-            "「03 Lyrics Library/draft/」內對應檔案移至「verified/」；"
-            "如有版本錯誤請移至「needs_fix/」並留備註。"
+            "「03 Lyrics Library」內對應檔案名稱前綴改為 verified_；"
+            "如有版本錯誤請改為 need_fix_ 並留備註。"
         )
     return "\n".join(lines)
 
@@ -241,7 +256,7 @@ def hymn_pages(prs, title, source=None, note=None, slides=None,
         all_slides = list(slides or [])
 
     s = blank(prs, bg_path)
-    lines = [(title, 56, True)]
+    lines = _format_hymn_title_lines(title)
     if source:
         lines.append((source, 18, False))
 
@@ -261,6 +276,7 @@ def hymn_pages(prs, title, source=None, note=None, slides=None,
     ))
 
     # 歌詞頁：每頁 2–4 句置中，沿用通用背景與半透明白色面板
+    hdr_size = 20 if len(title) > 26 else 24
     for page in all_slides:
         if isinstance(page, str):
             page_lines = [ln.strip() for ln in page.splitlines() if ln.strip()]
@@ -269,7 +285,7 @@ def hymn_pages(prs, title, source=None, note=None, slides=None,
         if not page_lines:
             continue
         ps = blank(prs, bg_path)
-        add_text(ps, [(title, 24, True)], Cm(1.5), Cm(0.7), Cm(30.87), Cm(1.5),
+        add_text(ps, [(title, hdr_size, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
                  align=PP_ALIGN.LEFT)
         if body_size is not None:
             sz = body_size
@@ -294,13 +310,13 @@ def amen_pages(prs, source=None):
     add_text(s, [("阿們頌", 56, True), ("FOURFOLD AMEN", 50, True)],
              Cm(0.18), Cm(5.93), Cm(18.5), Cm(7.2), align=PP_ALIGN.CENTER)
 
-    # 第二頁：樂譜
+    # 第二頁：樂譜（白色標題框加闊至 27cm＋36pt，避免「675 首」換行爆框）
     s = prs.slides.add_slide(prs.slide_layouts[6])
     apply_bg(s, AMEN_BG, 70000)
     title = source or "《四疊阿們》　普天頌讚第675首"
-    filled_rect(s, Cm(6.66), Cm(0.7), Cm(20.56), Cm(2.2), 84000)
-    add_text(s, [(title, 40, True)],
-             Cm(6.66), Cm(0.7), Cm(20.56), Cm(2.2), align=PP_ALIGN.CENTER)
+    filled_rect(s, Cm(3.43), Cm(0.7), Cm(27.0), Cm(2.2), 84000)
+    add_text(s, [(title, 36, True)],
+             Cm(3.43), Cm(0.7), Cm(27.0), Cm(2.2), align=PP_ALIGN.CENTER)
     s.shapes.add_picture(AMEN_SCORE, Cm(0.14), Cm(4.48),
                           Cm(33.73), Cm(9.6))
 
@@ -575,6 +591,8 @@ def build(prs, spec, bg_path):
     if roles:
         cover.append((roles, 24, False))
     add_text(s, cover, Cm(2), Cm(3.5), Cm(29.87), Cm(12), align=PP_ALIGN.CENTER)
+    if meta.get("bulletin_file"):
+        set_notes(s, f"Bulletin：{meta['bulletin_file']}")
 
     for it in spec["items"]:
         t = it["type"]
