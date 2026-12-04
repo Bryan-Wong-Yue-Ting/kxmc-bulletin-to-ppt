@@ -40,7 +40,14 @@ DEFAULT_BG = os.path.join(HERE, "..", "assets", "bg_sunrise.png")
 AMEN_BG = os.path.join(HERE, "..", "assets", "bg_amen.png")
 AMEN_SCORE = os.path.join(HERE, "..", "assets", "amen_score.png")
 COMMUNION_PPTX = os.path.join(HERE, "..", "assets", "communion_liturgy.pptx")
+OFFERING_BANK_PPTX = os.path.join(HERE, "..", "assets", "offering_bank_detail.pptx")
 SEASONAL_LITURGY_PATH = os.path.join(HERE, "..", "references", "seasonal-liturgy.json")
+
+# 不可出現於行首嘅標點（避頭點 / Kinsoku）
+NO_LEAD_PUNCT = "，。、；：！？）」』》〉】”’.,;:!?)]}—…"
+_RE_SPACE_BEFORE_PUNCT = re.compile(r"[ \t]+([" + re.escape("，。、；：！？）」』》〉】.,;:!?") + r"])")
+_RE_PROTECT_PUNCT = re.compile(r"(?<=[^\s\u2060])([" + re.escape(NO_LEAD_PUNCT) + r"])")
+_RE_RESPONSIVE_PREFIX = re.compile(r"^(啟|啓|應|一齊|主席|會眾)([：:])(.*)$")
 
 # ── 固定禮文（照手做版本原文；變動時以 references/liturgy.md 為準）─────────────
 CREED = [
@@ -63,61 +70,121 @@ LORD_PRAYER = [
     ["因為國度、權柄、榮耀，全是祢的，直到永遠。", "阿們！"],
 ]
 
+# 聯合崇拜中英對照版（左中右英）：每頁為 (中文行陣列, 英文行陣列)
 CREED_BILINGUAL = [
-    [
-        ("我信上帝，全能的父，創造天地的主；", 32, False),
-        ("我信我主耶穌基督，上帝獨生的子；", 32, False),
-        (" ", 14, False),
-        ("I believe in God, the Father Almighty, Creator of heaven and earth.", 22, False),
-        ("I believe in Jesus Christ, His only Son, our Lord,", 22, False),
-    ],
-    [
-        ("因聖靈感孕，為童貞女馬利亞所生，", 32, False),
-        ("在本丟彼拉多手下受難，被釘於十字架，", 32, False),
-        (" ", 14, False),
-        ("who was conceived by the Holy Spirit, born of the Virgin Mary,", 22, False),
-        ("suffered under Pontius Pilate, was crucified,", 22, False),
-    ],
-    [
-        ("受死，埋葬；降在陰間；第三天從死人中復活；", 32, False),
-        ("升天，坐在全能父上帝的右邊；將來必從那裡降臨，審判活人死人。", 32, False),
-        (" ", 14, False),
-        ("died, and was buried; He descended to the dead. On the third day He rose again;", 22, False),
-        ("He ascended into heaven, is seated at the right hand of the Father,", 22, False),
-        ("and will come to judge the living and the dead.", 22, False),
-    ],
-    [
-        ("我信聖靈；我信聖而公之教會；我信聖徒相通；", 32, False),
-        ("我信罪得赦免；我信身體復活；我信永生。阿們。", 32, False),
-        (" ", 14, False),
-        ("I believe in the Holy Spirit, the holy catholic Church, the communion of saints,", 22, False),
-        ("the forgiveness of sins, the resurrection of the body, and the life everlasting. Amen.", 22, False),
-    ],
+    (
+        [
+            "我信上帝，全能的父，",
+            "創造天地的主；",
+            "我信我主耶穌基督，",
+            "上帝獨生的子；",
+        ],
+        [
+            "I believe in God, the Father Almighty,",
+            "Creator of heaven and earth.",
+            "I believe in Jesus Christ,",
+            "His only Son, our Lord,",
+        ],
+    ),
+    (
+        [
+            "因聖靈感孕，",
+            "為童貞女馬利亞所生，",
+            "在本丟彼拉多手下受難，",
+            "被釘於十字架，",
+        ],
+        [
+            "who was conceived by the Holy Spirit,",
+            "born of the Virgin Mary,",
+            "suffered under Pontius Pilate,",
+            "was crucified,",
+        ],
+    ),
+    (
+        [
+            "受死，埋葬；降在陰間；",
+            "第三天從死人中復活；",
+            "升天，",
+            "坐在全能父上帝的右邊；",
+            "將來必從那裡降臨，",
+            "審判活人死人。",
+        ],
+        [
+            "died, and was buried;",
+            "He descended to the dead.",
+            "On the third day He rose again;",
+            "He ascended into heaven,",
+            "is seated at the right hand of the Father,",
+            "and will come to judge the living and the dead.",
+        ],
+    ),
+    (
+        [
+            "我信聖靈；",
+            "我信聖而公之教會；",
+            "我信聖徒相通；",
+            "我信罪得赦免；",
+            "我信身體復活；",
+            "我信永生。阿們。",
+        ],
+        [
+            "I believe in the Holy Spirit,",
+            "the holy catholic Church,",
+            "the communion of saints,",
+            "the forgiveness of sins,",
+            "the resurrection of the body,",
+            "and the life everlasting. Amen.",
+        ],
+    ),
 ]
 
 LORD_PRAYER_BILINGUAL = [
-    [
-        ("我們在天上的父，願人都尊祢的名為聖，願祢的國降臨，", 32, False),
-        ("願祢的旨意行在地上，如同行在天上。", 32, False),
-        (" ", 14, False),
-        ("Our Father in heaven, hallowed be Your name, Your kingdom come,", 22, False),
-        ("Your will be done, on earth as in heaven.", 22, False),
-    ],
-    [
-        ("我們日用的飲食，今日賜給我們。免我們的債，如同我們免了人的債，", 32, False),
-        ("不叫我們遇見試探，救我們脫離兇惡。", 32, False),
-        (" ", 14, False),
-        ("Give us today our daily bread.", 22, False),
-        ("Forgive us our sins as we forgive those who sin against us.", 22, False),
-        ("Lead us not into temptation but deliver us from evil.", 22, False),
-    ],
-    [
-        ("因為國度、權柄、榮耀，全是祢的，直到永遠。", 32, False),
-        ("阿們！", 32, False),
-        (" ", 14, False),
-        ("For the kingdom, the power, and the glory are Yours now and for ever.", 22, False),
-        ("Amen.", 22, False),
-    ],
+    (
+        [
+            "我們在天上的父，",
+            "願人都尊祢的名為聖，",
+            "願祢的國降臨，",
+            "願祢的旨意行在地上，",
+            "如同行在天上。",
+        ],
+        [
+            "Our Father in heaven,",
+            "hallowed be Your name,",
+            "Your kingdom come,",
+            "Your will be done,",
+            "on earth as in heaven.",
+        ],
+    ),
+    (
+        [
+            "我們日用的飲食，",
+            "今日賜給我們。",
+            "免我們的債，",
+            "如同我們免了人的債，",
+            "不叫我們遇見試探，",
+            "救我們脫離兇惡。",
+        ],
+        [
+            "Give us today our daily bread.",
+            "Forgive us our sins",
+            "as we forgive those who sin against us.",
+            "Lead us not into temptation",
+            "but deliver us from evil.",
+        ],
+    ),
+    (
+        [
+            "因為國度、權柄、榮耀，",
+            "全是祢的，直到永遠。",
+            "阿們！",
+        ],
+        [
+            "For the kingdom, the power,",
+            "and the glory are Yours",
+            "now and for ever.",
+            "Amen.",
+        ],
+    ),
 ]
 
 DOXOLOGY = ["萬物都是從主而來", "我們把從主而來的獻給主", "阿們"]
@@ -181,20 +248,45 @@ SHORT_LIMIT = 20  # 字數 ≤ 20 視為短項，可與相鄰同短項合頁
 
 
 # ── 基礎繪圖 helpers ─────────────────────────────────────────────────────────
+def _protect_no_leading_punct(text):
+    """防止標點符號跌落下一行行首：
+    1) 移除標點前多餘空白；
+    2) 在行首禁忌標點前插入零寬不換行連接符 U+2060（Word Joiner），
+       確保 PowerPoint 同 Google Slides 預覽都唔會喺標點前斷行。
+    """
+    if not text or not text.strip():
+        return text
+    cleaned = _RE_SPACE_BEFORE_PUNCT.sub(r"\1", text)
+    return _RE_PROTECT_PUNCT.sub("\u2060\\1", cleaned)
+
+
+def _apply_kinsoku(p):
+    """開啟東亞避頭尾點斷行規則（eaLnBrk=1, hangingPunct=1, latinLnBrk=0）。"""
+    pPr = p._p.get_or_add_pPr()
+    pPr.set("eaLnBrk", "1")
+    pPr.set("latinLnBrk", "0")
+    pPr.set("hangingPunct", "1")
+
+
 def set_run(run, size, bold=False, color=NAVY):
     run.font.name = FONT
     run.font.size = Pt(size)
     run.font.bold = bold
     run.font.color.rgb = color
     rPr = run._r.get_or_add_rPr()
-    ea = rPr.find(qn("a:ea"))
-    if ea is None:
-        ea = etree.SubElement(rPr, qn("a:ea"))
-    ea.set("typeface", FONT)
+    txt = run.text or ""
+    ascii_cnt = sum(1 for ch in txt if ord(ch) < 128)
+    rPr.set("lang", "en-GB" if (txt and ascii_cnt / len(txt) > 0.7) else "zh-HK")
+    for tag in ("a:latin", "a:ea", "a:cs"):
+        el = rPr.find(qn(tag))
+        if el is None:
+            el = etree.SubElement(rPr, qn(tag))
+        el.set("typeface", FONT)
 
 
 def add_text(slide, lines, left, top, width, height, align=PP_ALIGN.CENTER,
-             anchor=MSO_ANCHOR.MIDDLE, default_size=32, default_bold=False):
+             anchor=MSO_ANCHOR.MIDDLE, default_size=32, default_bold=False,
+             bold_responsive=False):
     tb = slide.shapes.add_textbox(left, top, width, height)
     tf = tb.text_frame
     tf.word_wrap = True
@@ -207,11 +299,26 @@ def add_text(slide, lines, left, top, width, height, align=PP_ALIGN.CENTER,
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = align
         p.line_spacing = 1.1
+        _apply_kinsoku(p)
         text, size, bold = (line if isinstance(line, tuple)
                              else (line, default_size, default_bold))
-        run = p.add_run()
-        run.text = text
-        set_run(run, size, bold)
+        text = _protect_no_leading_punct(text)
+        m_resp = (_RE_RESPONSIVE_PREFIX.match(text)
+                  if (bold_responsive and not bold) else None)
+        if m_resp:
+            prefix = m_resp.group(1) + m_resp.group(2)
+            rest = m_resp.group(3)
+            r1 = p.add_run()
+            r1.text = prefix
+            set_run(r1, size, True)
+            if rest:
+                r2 = p.add_run()
+                r2.text = rest
+                set_run(r2, size, False)
+        else:
+            run = p.add_run()
+            run.text = text
+            set_run(run, size, bold)
     return tb
 
 
@@ -631,11 +738,12 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
     s = blank(prs, bg_path)
     a, b = RESPONSE.get(response, RESPONSE["word"])
     add_text(s, [(a, 40, False), (b, 40, False)], Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0),
-             align=PP_ALIGN.CENTER)
+             align=PP_ALIGN.CENTER, bold_responsive=True)
 
 
 def liturgy_pages(prs, title, pages, body_size=36, align=PP_ALIGN.LEFT,
-                  body_top=2.6, body_height=14.2, bg_path=None):
+                  body_top=2.6, body_height=14.2, bg_path=None,
+                  bold_responsive=False):
     for body in pages:
         s = blank(prs, bg_path)
         if title:
@@ -644,7 +752,43 @@ def liturgy_pages(prs, title, pages, body_size=36, align=PP_ALIGN.LEFT,
         formatted = [b if isinstance(b, tuple) else (b, body_size, False) for b in body]
         add_text(s, formatted, BOX_L, Cm(body_top),
                  BOX_W, Cm(body_height), align=align,
-                 anchor=MSO_ANCHOR.MIDDLE)
+                 anchor=MSO_ANCHOR.MIDDLE, bold_responsive=bold_responsive)
+
+
+def bilingual_liturgy_pages(prs, title, pages, zh_size=30, en_size=22,
+                            bg_path=None):
+    """聯合崇拜中英雙語固定禮文（左中右英對照排版）。"""
+    for zh_lines, en_lines in pages:
+        s = blank(prs, bg_path)
+        if title:
+            add_text(s, [(title, 28, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                     align=PP_ALIGN.LEFT)
+        # 左欄：中文
+        add_text(
+            s,
+            [(ln, zh_size, False) for ln in zh_lines],
+            Cm(2.0), Cm(2.6), Cm(14.3), Cm(14.2),
+            align=PP_ALIGN.LEFT,
+            anchor=MSO_ANCHOR.MIDDLE,
+        )
+        # 中間細豎線分隔
+        sep = s.shapes.add_shape(
+            MSO_SHAPE.RECTANGLE, Cm(16.82), Cm(3.4), Cm(0.05), Cm(12.6)
+        )
+        sep.fill.solid()
+        sep.fill.fore_color.rgb = NAVY
+        clr = sep.fill.fore_color._xFill.find(qn("a:srgbClr"))
+        etree.SubElement(clr, qn("a:alpha")).set("val", "30000")
+        sep.line.fill.background()
+        sep.shadow.inherit = False
+        # 右欄：英文
+        add_text(
+            s,
+            [(ln, en_size, False) for ln in en_lines],
+            Cm(17.4), Cm(2.6), Cm(14.2), Cm(14.2),
+            align=PP_ALIGN.LEFT,
+            anchor=MSO_ANCHOR.MIDDLE,
+        )
 
 
 def item_pages(prs, title_zh, title_en, items, body_size=36, bg_path=None):
@@ -655,8 +799,8 @@ def item_pages(prs, title_zh, title_en, items, body_size=36, bg_path=None):
             add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
                      align=PP_ALIGN.LEFT)
             add_text(s, [(p, page_sz, False) for p in page_paras],
-                     BOX_L, BOX_T, BOX_W, BOX_H, align=PP_ALIGN.LEFT,
-                     anchor=MSO_ANCHOR.TOP)
+                     BOX_L, BOX_T, BOX_W, BOX_H, align=PP_ALIGN.CENTER,
+                     anchor=MSO_ANCHOR.MIDDLE)
 
 
 def group_short(entries):
@@ -713,7 +857,7 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
 
 def responsive_pages(prs, title_zh, title_en, pages, subtitle=None,
                      header_text=None, body_size=36, bg_path=None):
-    """通用啓應宣召／特別節期禮文：分隔頁＋逐頁啓應（自動微調字號、上下置中）。"""
+    """通用啓應宣召／特別節期禮文：分隔頁＋逐頁啓應（自動微調字號、上下置中、啓/應粗體）。"""
     divider(prs, title_zh, title_en, subtitle, bg_path)
     hdr = header_text or (f"{title_zh}（{subtitle}）" if subtitle else title_zh)
     for page in pages:
@@ -724,7 +868,8 @@ def responsive_pages(prs, title_zh, title_en, pages, subtitle=None,
                  align=PP_ALIGN.LEFT)
         add_text(s, [(ln, sz, False) for ln in page_lines],
                  BOX_L, BOX_T, BOX_W, BOX_H,
-                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+                 bold_responsive=True)
 
 
 def advent_pages(prs, week=None, date=None, season="advent_2026", bg_path=None):
@@ -771,7 +916,8 @@ def communion_call_pages(prs, zh="聖餐啟應文", en="COMMUNION CALL TO WORSHI
             for ln in page
         ]
         add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
-                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+                 bold_responsive=True)
 
 
 def _remap_rids(elem, src_part, dest_part):
@@ -797,46 +943,70 @@ def _remap_rids(elem, src_part, dest_part):
 
 
 def _resolve_placeholder_runs(sp_el):
-    """移除 <p:ph> 後，補齊原本由聖餐禮文母版／段落樣式繼承嘅深藍字色與 Microsoft YaHei 字體。"""
+    """移除 <p:ph> 並統一複製模板文字嘅字體為 Microsoft YaHei、保留標題置中與開啟避頭點。"""
+    ph_type = None
     nvPr = sp_el.find(f".//{qn('p:nvPr')}")
-    if nvPr is None:
-        return
-    ph = nvPr.find(qn("p:ph"))
-    if ph is None:
-        return
-    nvPr.remove(ph)
+    if nvPr is not None:
+        ph = nvPr.find(qn("p:ph"))
+        if ph is not None:
+            ph_type = ph.get("type")
+            nvPr.remove(ph)
 
     for p in sp_el.findall(f".//{qn('a:p')}"):
         pPr = p.find(qn("a:pPr"))
+        if pPr is None:
+            pPr = etree.Element(qn("a:pPr"))
+            p.insert(0, pPr)
+        pPr.set("eaLnBrk", "1")
+        pPr.set("latinLnBrk", "0")
+        pPr.set("hangingPunct", "1")
+        if ph_type == "ctrTitle" and pPr.get("algn") is None:
+            pPr.set("algn", "ctr")
+
+        def_rPr = pPr.find(qn("a:defRPr"))
         fallback_hex = "002060"
-        if pPr is not None:
+        def_sz = def_rPr.get("sz") if def_rPr is not None else None
+        def_b = def_rPr.get("b") if def_rPr is not None else None
+        if def_rPr is not None:
+            def_srgb = def_rPr.find(f"{qn('a:solidFill')}/{qn('a:srgbClr')}")
+            if def_srgb is not None and def_srgb.get("val"):
+                fallback_hex = def_srgb.get("val")
+        else:
             bu_srgb = pPr.find(f"{qn('a:buClr')}/{qn('a:srgbClr')}")
             if bu_srgb is not None and bu_srgb.get("val"):
                 fallback_hex = bu_srgb.get("val")
+
         for r in p.findall(qn("a:r")):
+            t_el = r.find(qn("a:t"))
+            if t_el is not None and t_el.text:
+                t_el.text = _protect_no_leading_punct(t_el.text)
             rPr = r.find(qn("a:rPr"))
             if rPr is None:
                 rPr = etree.Element(qn("a:rPr"))
                 r.insert(0, rPr)
-            if rPr.get("b") is None:
-                rPr.set("b", "1")
-            if rPr.find(qn("a:solidFill")) is None:
-                sf = etree.Element(qn("a:solidFill"))
-                clr = etree.SubElement(sf, qn("a:srgbClr"))
-                clr.set("val", fallback_hex)
-                rPr.insert(0, sf)
-            if rPr.find(qn("a:latin")) is None:
-                etree.SubElement(rPr, qn("a:latin")).set("typeface", FONT)
-            if rPr.find(qn("a:ea")) is None:
-                etree.SubElement(rPr, qn("a:ea")).set("typeface", FONT)
+            if ph_type is not None:
+                if rPr.get("sz") is None and def_sz is not None:
+                    rPr.set("sz", def_sz)
+                if rPr.get("b") is None:
+                    rPr.set("b", def_b if def_b is not None else "1")
+                if rPr.find(qn("a:solidFill")) is None:
+                    sf = etree.Element(qn("a:solidFill"))
+                    clr = etree.SubElement(sf, qn("a:srgbClr"))
+                    clr.set("val", fallback_hex)
+                    rPr.insert(0, sf)
+            # 統一字體為 Windows 內建 Microsoft YaHei，避免教會電腦缺字體
+            for tag in ("a:latin", "a:ea", "a:cs"):
+                f_el = rPr.find(qn(tag))
+                if f_el is None:
+                    f_el = etree.SubElement(rPr, qn(tag))
+                f_el.set("typeface", FONT)
 
 
-def communion_pages(prs, template_path=None):
-    """原封不動複製 assets/communion_liturgy.pptx（33 頁聖餐禮文：白底十字架荊棘冠冕背景、
-    中英雙語禮文、第 28 頁領餐路線圖，以及第 31–33 頁主禮祝福與差遣）。"""
-    src_path = os.path.abspath(template_path or COMMUNION_PPTX)
+def clone_slides_from_pptx(prs, template_path):
+    """原封不動複製指定 .pptx 模板內全部投影片（保留背景、表格、圖片，並統一字體與避頭點）。"""
+    src_path = os.path.abspath(template_path)
     if not os.path.exists(src_path):
-        raise FileNotFoundError(f"找不到聖餐禮文模板：{src_path}")
+        raise FileNotFoundError(f"找不到模板檔案：{src_path}")
     src_prs = Presentation(src_path)
 
     for src_slide in src_prs.slides:
@@ -870,6 +1040,12 @@ def communion_pages(prs, template_path=None):
                 cNvPr.set("id", str(next_id))
                 next_id += 1
             dest_tree.append(new_el)
+
+
+def communion_pages(prs, template_path=None):
+    """原封不動複製 assets/communion_liturgy.pptx（33 頁聖餐禮文：白底十字架荊棘冠冕背景、
+    中英雙語禮文、第 28 頁領餐路線圖，以及第 31–33 頁主禮祝福與差遣）。"""
+    clone_slides_from_pptx(prs, template_path or COMMUNION_PPTX)
 
 
 # ── 各環節分派 ───────────────────────────────────────────────────────────────
@@ -981,14 +1157,24 @@ def build(prs, spec, bg_path):
         elif t == "creed":
             divider(prs, "使徒信經", "THE APOSTLES’ CREED", bg_path=bg_path)
             bilingual = it.get("bilingual", is_joint)
-            liturgy_pages(
-                prs,
-                "使徒信經 THE APOSTLES’ CREED",
-                CREED_BILINGUAL if bilingual else CREED,
-                body_size=40,
-                align=PP_ALIGN.CENTER,
-                bg_path=bg_path,
-            )
+            if bilingual:
+                bilingual_liturgy_pages(
+                    prs,
+                    "使徒信經 THE APOSTLES’ CREED",
+                    CREED_BILINGUAL,
+                    zh_size=30,
+                    en_size=22,
+                    bg_path=bg_path,
+                )
+            else:
+                liturgy_pages(
+                    prs,
+                    "使徒信經 THE APOSTLES’ CREED",
+                    CREED,
+                    body_size=40,
+                    align=PP_ALIGN.CENTER,
+                    bg_path=bg_path,
+                )
 
         elif t == "prayers":
             item_pages(prs, it["title_zh"], it["title_en"], it["items"],
@@ -997,17 +1183,31 @@ def build(prs, spec, bg_path):
         elif t == "lord_prayer":
             divider(prs, "主禱文", "THE LORD’S PRAYER", bg_path=bg_path)
             bilingual = it.get("bilingual", is_joint)
-            liturgy_pages(
-                prs,
-                "主禱文 THE LORD’S PRAYER",
-                LORD_PRAYER_BILINGUAL if bilingual else LORD_PRAYER,
-                body_size=36,
-                align=PP_ALIGN.CENTER,
-                bg_path=bg_path,
-            )
+            if bilingual:
+                bilingual_liturgy_pages(
+                    prs,
+                    "主禱文 THE LORD’S PRAYER",
+                    LORD_PRAYER_BILINGUAL,
+                    zh_size=30,
+                    en_size=24,
+                    bg_path=bg_path,
+                )
+            else:
+                liturgy_pages(
+                    prs,
+                    "主禱文 THE LORD’S PRAYER",
+                    LORD_PRAYER,
+                    body_size=36,
+                    align=PP_ALIGN.CENTER,
+                    bg_path=bg_path,
+                )
 
         elif t == "offering_divider":
             divider(prs, "什一奉獻", "OFFERING", bg_path=bg_path)
+            if it.get("include_bank_detail", True):
+                clone_slides_from_pptx(
+                    prs, it.get("bank_pptx_path") or OFFERING_BANK_PPTX
+                )
 
         elif t == "doxology":
             divider(prs, "獻呈", "DOXOLOGY", bg_path=bg_path)
@@ -1031,7 +1231,8 @@ def build(prs, spec, bg_path):
                 print("[info] skipped duplicate benediction (already in communion slides 31-33)")
                 continue
             divider(prs, "祝福", "BENEDICTION", bg_path=bg_path)
-            liturgy_pages(prs, None, BENEDICTION, body_size=40, bg_path=bg_path)
+            liturgy_pages(prs, None, BENEDICTION, body_size=40, bg_path=bg_path,
+                          bold_responsive=True)
 
         elif t == "amen":
             amen_pages(prs, it.get("extra"))
