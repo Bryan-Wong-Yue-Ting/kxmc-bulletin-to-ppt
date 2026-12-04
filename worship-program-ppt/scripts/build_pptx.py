@@ -888,7 +888,7 @@ def item_pages(prs, title_zh, title_en, items, body_size=36, bg_path=None):
                      align=PP_ALIGN.LEFT)
             add_text(s, [(p, page_sz, False) for p in page_paras],
                      BOX_L, BOX_T, BOX_W, BOX_H, align=PP_ALIGN.CENTER,
-                     anchor=MSO_ANCHOR.MIDDLE)
+                     anchor=MSO_ANCHOR.TOP)
 
 
 def group_short(entries):
