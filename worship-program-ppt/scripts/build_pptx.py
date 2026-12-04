@@ -41,6 +41,7 @@ AMEN_BG = os.path.join(HERE, "..", "assets", "bg_amen.png")
 AMEN_SCORE = os.path.join(HERE, "..", "assets", "amen_score.png")
 COMMUNION_PPTX = os.path.join(HERE, "..", "assets", "communion_liturgy.pptx")
 OFFERING_BANK_PPTX = os.path.join(HERE, "..", "assets", "offering_bank_detail.pptx")
+CHURCH_LOGO = os.path.join(HERE, "..", "assets", "church_logo.png")
 SEASONAL_LITURGY_PATH = os.path.join(HERE, "..", "references", "seasonal-liturgy.json")
 
 # 不可出現於行首嘅標點（避頭點 / Kinsoku）
@@ -304,23 +305,36 @@ def add_text(slide, lines, left, top, width, height, align=PP_ALIGN.CENTER,
         _apply_kinsoku(p)
         text, size, bold = (line if isinstance(line, tuple)
                              else (line, default_size, default_bold))
-        # 所有以「啓：」「啟：」「應：」開頭嘅左對齊段落統一套用懸掛縮排
-        # （第 2 行起自動對齊第 1 行正文首字，唔改變原文同字號）
-        m_hang = (re.match(r"^(啟|啓|應)([：:])", text)
-                  if align == PP_ALIGN.LEFT else None)
-        if m_hang:
-            hang_em = 2.0 if m_hang.group(2) == "：" else 1.5
-            hang_emu = int(round(hang_em * size * 12700))
-            pPr = p._p.get_or_add_pPr()
-            pPr.set("marL", str(hang_emu))
-            pPr.set("indent", str(-hang_emu))
+        # 所有以「啓：」「啟：」「應：」「一齊：」或數字編號（「1. 」「10. 」）開頭嘅左對齊段落
+        # 統一套用懸掛縮排（第 2 行起自動對齊第 1 行正文首字，唔改變原文同字號）
+        if align == PP_ALIGN.LEFT:
+            m_hang = re.match(r"^(啟|啓|應|一齊)([：:])", text)
+            m_num = re.match(r"^(\d+\.\s*)", text) if not m_hang else None
+            if m_hang:
+                lbl, colon = m_hang.group(1), m_hang.group(2)
+                hang_em = (len(lbl) + (1.0 if colon == "：" else 0.5))
+                hang_emu = int(round(hang_em * size * 12700))
+                pPr = p._p.get_or_add_pPr()
+                pPr.set("marL", str(hang_emu))
+                pPr.set("indent", str(-hang_emu))
+            elif m_num:
+                hang_em = 0.62 * len(m_num.group(1))
+                hang_emu = int(round(hang_em * size * 12700))
+                pPr = p._p.get_or_add_pPr()
+                pPr.set("marL", str(hang_emu))
+                pPr.set("indent", str(-hang_emu))
 
         is_cong = bool(
             bold_responsive and not bold and _RE_CONGREGATION_PREFIX.match(text)
         )
-        run = p.add_run()
-        run.text = _protect_no_leading_punct(text)
-        set_run(run, size, bold or is_cong)
+        # 同一點內如含 \n，改用 Shift+Enter 軟換行（<a:br/>）保留同一段懸掛縮排
+        sub_lines = text.split("\n")
+        for s_idx, sub in enumerate(sub_lines):
+            if s_idx > 0:
+                etree.SubElement(p._p, qn("a:br"))
+            run = p.add_run()
+            run.text = _protect_no_leading_punct(sub)
+            set_run(run, size, bold or is_cong)
     return tb
 
 
@@ -1006,7 +1020,7 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
                 s = blank(prs, bg_path)
                 add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
                          align=PP_ALIGN.LEFT)
-                add_text(s, [(p, page_sz, False) for p in page_paras],
+                add_text(s, [("\n".join(page_paras), page_sz, False)],
                          BOX_L, BOX_T, BOX_W, BOX_H,
                          align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
         else:
@@ -1427,6 +1441,13 @@ def build(prs, spec, bg_path):
 
         else:
             raise ValueError(f"未知環節類型：{t}")
+
+    # 每頁右下角統一加教會 Logo（x = 31.02 cm, y = 16.59 cm, 1.69 × 1.69 cm）
+    if os.path.exists(CHURCH_LOGO) and meta.get("include_logo", True):
+        for s in prs.slides:
+            s.shapes.add_picture(
+                CHURCH_LOGO, Cm(31.02), Cm(16.59), Cm(1.69), Cm(1.69)
+            )
 
 
 def main():
