@@ -33,7 +33,7 @@ sys.path.insert(0, HERE)
 import rcuv_bible as rb  # noqa: E402
 
 NAVY = RGBColor(0x00, 0x20, 0x60)
-FONT = "Microsoft YaHei"
+FONT = "Microsoft JhengHei"
 SLIDE_W = Cm(33.87)
 SLIDE_H = Cm(19.05)
 DEFAULT_BG = os.path.join(HERE, "..", "assets", "bg_sunrise.png")
@@ -47,7 +47,9 @@ SEASONAL_LITURGY_PATH = os.path.join(HERE, "..", "references", "seasonal-liturgy
 NO_LEAD_PUNCT = "，。、；：！？）」』》〉】”’.,;:!?)]}—…"
 _RE_SPACE_BEFORE_PUNCT = re.compile(r"[ \t]+([" + re.escape("，。、；：！？）」』》〉】.,;:!?") + r"])")
 _RE_PROTECT_PUNCT = re.compile(r"(?<=[^\s\u2060])([" + re.escape(NO_LEAD_PUNCT) + r"])")
-_RE_RESPONSIVE_PREFIX = re.compile(r"^(啟|啓|應|一齊|主席|會眾)([：:])(.*)$")
+_RE_RESPONSIVE_PREFIX = re.compile(
+    r"^(啟|啓|應|一齊|主席|會眾|Leader|People)([：:])(.*)$"
+)
 
 # ── 固定禮文（照手做版本原文；變動時以 references/liturgy.md 為準）─────────────
 CREED = [
@@ -302,12 +304,11 @@ def add_text(slide, lines, left, top, width, height, align=PP_ALIGN.CENTER,
         _apply_kinsoku(p)
         text, size, bold = (line if isinstance(line, tuple)
                              else (line, default_size, default_bold))
-        text = _protect_no_leading_punct(text)
         m_resp = (_RE_RESPONSIVE_PREFIX.match(text)
                   if (bold_responsive and not bold) else None)
         if m_resp:
-            prefix = m_resp.group(1) + m_resp.group(2)
-            rest = m_resp.group(3)
+            prefix = _protect_no_leading_punct(m_resp.group(1) + m_resp.group(2))
+            rest = _protect_no_leading_punct(m_resp.group(3))
             r1 = p.add_run()
             r1.text = prefix
             set_run(r1, size, True)
@@ -317,7 +318,7 @@ def add_text(slide, lines, left, top, width, height, align=PP_ALIGN.CENTER,
                 set_run(r2, size, False)
         else:
             run = p.add_run()
-            run.text = text
+            run.text = _protect_no_leading_punct(text)
             set_run(run, size, bold)
     return tb
 
@@ -672,21 +673,45 @@ def _layout_long_item(prefix_num, text, start_size=36, ladder=FIT_LADDER):
     return result
 
 
-def _format_book_group_ref(book, segs):
-    """將同一卷書嘅多個 segment 組成頁首經文標題（如「創世記 16:6–13 及 21:13」）。"""
+def _format_book_group_ref(book, segs, bilingual=False):
+    """將同一卷書嘅多個 segment 組成頁首經文標題（如「創世記 16:6–13 及 21:13」；
+    雙語時附加英文書卷章節「Genesis 16:6–13 & 21:13」）。"""
     parts = []
     for seg in segs:
-        if seg.get("ref"):
+        if seg.get("ref") and not bilingual:
             return seg["ref"]
         ch, v0, v1 = seg["chapter"], seg["v0"], seg["v1"]
         parts.append(f"{ch}:{v0}" if v0 == v1 else f"{ch}:{v0}–{v1}")
-    return f"{book} " + " 及 ".join(parts)
+    zh_ref = f"{book} " + " 及 ".join(parts)
+    if bilingual:
+        en_book = rb.book_en_name(book)
+        en_ref = f"{en_book} " + " & ".join(parts)
+        return f"{zh_ref}　{en_ref}"
+    return zh_ref
+
+
+def _add_bilingual_divider_line(slide):
+    """左右雙欄中間淡色細豎線分隔。"""
+    sep = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE, Cm(16.82), Cm(3.4), Cm(0.05), Cm(12.6)
+    )
+    sep.fill.solid()
+    sep.fill.fore_color.rgb = NAVY
+    clr = sep.fill.fore_color._xFill.find(qn("a:srgbClr"))
+    etree.SubElement(clr, qn("a:alpha")).set("val", "30000")
+    sep.line.fill.background()
+    sep.shadow.inherit = False
+
+
+RESPONSE_EN = {
+    "word": ("Leader: This is the Word of the Lord.", "People: Thanks be to God."),
+    "gospel": ("Leader: This is the Gospel of the Lord.", "People: Praise to you, O Christ."),
+}
 
 
 def reading_pages(prs, zh, en, ref_text, segments, response="word",
-                  per_page=2, bg_path=None):
-    divider(prs, zh, en, ref_text, bg_path)
-
+                  per_page=2, bg_path=None, bilingual=False,
+                  en_translation="NRSVCE"):
     # 按書卷順序分組：同卷書連續段落歸同一組；轉書卷時自動開新頁並換頁首書卷標題
     groups = []
     for seg in segments:
@@ -695,50 +720,113 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
         else:
             groups.append({"book": seg["book"], "segs": [seg]})
 
+    if bilingual:
+        div_extra = [_format_book_group_ref(g["book"], g["segs"], bilingual=True)
+                     for g in groups]
+    else:
+        div_extra = ref_text
+    divider(prs, zh, en, div_extra, bg_path)
+
     single_book = len(groups) == 1
     for grp in groups:
-        if single_book and isinstance(ref_text, str) and "\n" not in ref_text:
+        if not bilingual and single_book and isinstance(ref_text, str) and "\n" not in ref_text:
             header_ref = ref_text
         else:
-            header_ref = _format_book_group_ref(grp["book"], grp["segs"])
+            header_ref = _format_book_group_ref(
+                grp["book"], grp["segs"], bilingual=bilingual
+            )
 
         verses = []
         for seg in grp["segs"]:
-            v = rb.fetch_passage(seg["book"], seg["chapter"], seg["v0"], seg["v1"])
-            for num, text in v.items():
-                verses.append((f"{seg['chapter']}:{num}", text))
+            v_zh = rb.fetch_passage(seg["book"], seg["chapter"], seg["v0"], seg["v1"])
+            v_en = (
+                rb.fetch_passage_en(
+                    seg["book"], seg["chapter"], seg["v0"], seg["v1"],
+                    translation=en_translation,
+                )
+                if bilingual else {}
+            )
+            for num, text_zh in v_zh.items():
+                verses.append((f"{seg['chapter']}:{num}", text_zh, v_en.get(num, "")))
 
-        # 經文排版：預設每頁 per_page 節，每節之間隔一個空行；
-        # 若兩節加空行喺 36pt 會超出白色面板，自動拆成 1 節 1 頁。
-        i = 0
-        while i < len(verses):
-            chunk = verses[i:i + per_page]
-            if len(chunk) > 1:
-                test_lines = []
-                for j, (ref, txt) in enumerate(chunk):
+        if bilingual:
+            # 左中右英雙欄經文排版：左欄中文 26pt、右欄英文 20pt，每頁最多 2 節，超出即拆 1 節 1 頁
+            zh_pt, en_pt = 26, 20
+            col_w_cm = 14.2
+            i = 0
+            while i < len(verses):
+                chunk = verses[i:i + per_page]
+                if len(chunk) > 1:
+                    test_zh, test_en = [], []
+                    for j, (ref, t_zh, t_en) in enumerate(chunk):
+                        if j > 0:
+                            test_zh.append(" ")
+                            test_en.append(" ")
+                        test_zh.append(f"{ref}　{t_zh}")
+                        test_en.append(f"{ref} {t_en}")
+                    if (not _fits_box(test_zh, zh_pt, box_w_cm=col_w_cm)
+                            or not _fits_box(test_en, en_pt, box_w_cm=col_w_cm)):
+                        chunk = [verses[i]]
+                i += len(chunk)
+
+                s = blank(prs, bg_path)
+                hdr_sz = 26 if len(header_ref) > 30 else 30
+                add_text(s, [(header_ref, hdr_sz, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                         align=PP_ALIGN.LEFT)
+                zh_lines, en_lines = [], []
+                for j, (ref, t_zh, t_en) in enumerate(chunk):
                     if j > 0:
-                        test_lines.append(" ")
-                    test_lines.append(f"{ref}　{txt}")
-                if not _fits_box(test_lines, 36):
-                    chunk = [verses[i]]
-            i += len(chunk)
+                        zh_lines.append((" ", zh_pt, False))
+                        en_lines.append((" ", en_pt, False))
+                    zh_lines.append((f"{ref}　{t_zh}", zh_pt, False))
+                    en_lines.append((f"{ref} {t_en}", en_pt, False))
+                add_text(s, zh_lines, Cm(2.0), Cm(2.6), Cm(14.3), Cm(14.2),
+                         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+                _add_bilingual_divider_line(s)
+                add_text(s, en_lines, Cm(17.4), Cm(2.6), Cm(14.2), Cm(14.2),
+                         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+        else:
+            # 單語中文經文排版：預設每頁 per_page 節，每節之間隔一個空行；
+            # 若兩節加空行喺 36pt 會超出白色面板，自動拆成 1 節 1 頁。
+            i = 0
+            while i < len(verses):
+                chunk = verses[i:i + per_page]
+                if len(chunk) > 1:
+                    test_lines = []
+                    for j, (ref, txt, _) in enumerate(chunk):
+                        if j > 0:
+                            test_lines.append(" ")
+                        test_lines.append(f"{ref}　{txt}")
+                    if not _fits_box(test_lines, 36):
+                        chunk = [verses[i]]
+                i += len(chunk)
 
-            s = blank(prs, bg_path)
-            add_text(s, [(header_ref, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
-                     align=PP_ALIGN.LEFT)
-            display_lines = []
-            for j, (ref, text) in enumerate(chunk):
-                if j > 0:
-                    # 每一節之後隔一個空行
-                    display_lines.append((" ", 36, False))
-                display_lines.append((f"{ref}　{text}", 36, False))
-            add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
-                     align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+                s = blank(prs, bg_path)
+                add_text(s, [(header_ref, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                         align=PP_ALIGN.LEFT)
+                display_lines = []
+                for j, (ref, text, _) in enumerate(chunk):
+                    if j > 0:
+                        # 每一節之後隔一個空行
+                        display_lines.append((" ", 36, False))
+                    display_lines.append((f"{ref}　{text}", 36, False))
+                add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
+                         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
 
     s = blank(prs, bg_path)
     a, b = RESPONSE.get(response, RESPONSE["word"])
-    add_text(s, [(a, 40, False), (b, 40, False)], Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0),
-             align=PP_ALIGN.CENTER, bold_responsive=True)
+    if bilingual:
+        ea, eb = RESPONSE_EN.get(response, RESPONSE_EN["word"])
+        add_text(
+            s,
+            [(a, 36, False), (b, 36, False), (" ", 18, False), (ea, 26, False), (eb, 26, False)],
+            Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0),
+            align=PP_ALIGN.CENTER,
+            bold_responsive=True,
+        )
+    else:
+        add_text(s, [(a, 40, False), (b, 40, False)], Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0),
+                 align=PP_ALIGN.CENTER, bold_responsive=True)
 
 
 def liturgy_pages(prs, title, pages, body_size=36, align=PP_ALIGN.LEFT,
@@ -1120,8 +1208,17 @@ def build(prs, spec, bg_path):
             )
 
         elif t == "reading":
-            reading_pages(prs, it["zh"], it["en"], it["ref"], it["segments"],
-                          it.get("response", "word"), bg_path=bg_path)
+            reading_pages(
+                prs,
+                it["zh"],
+                it["en"],
+                it["ref"],
+                it["segments"],
+                it.get("response", "word"),
+                bg_path=bg_path,
+                bilingual=it.get("bilingual", is_joint),
+                en_translation=it.get("en_translation", meta.get("en_bible", "NRSVCE")),
+            )
 
         elif t == "hymn":
             hymn_pages(

@@ -70,6 +70,69 @@ def fetch_passage(book_zh: str, chapter: int, v_start: int | None = None,
     return {k: verses[k] for k in range(v_start, v_end + 1) if k in verses}
 
 
+EN_BOOK_NAMES = [
+    "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy",
+    "Joshua", "Judges", "Ruth", "1 Samuel", "2 Samuel",
+    "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra",
+    "Nehemiah", "Esther", "Job", "Psalms", "Proverbs",
+    "Ecclesiastes", "Song of Songs", "Isaiah", "Jeremiah", "Lamentations",
+    "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
+    "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk",
+    "Zephaniah", "Haggai", "Zechariah", "Malachi",
+    "Matthew", "Mark", "Luke", "John", "Acts",
+    "Romans", "1 Corinthians", "2 Corinthians", "Galatians", "Ephesians",
+    "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy",
+    "2 Timothy", "Titus", "Philemon", "Hebrews", "James",
+    "1 Peter", "2 Peter", "1 John", "2 John", "3 John",
+    "Jude", "Revelation",
+]
+
+BY_ZH_NUM = {b["zh"]: idx + 1 for idx, b in enumerate(META["books"])}
+BY_ZH_EN = {
+    b["zh"]: EN_BOOK_NAMES[idx]
+    for idx, b in enumerate(META["books"])
+    if idx < len(EN_BOOK_NAMES)
+}
+
+_EN_CACHE: dict[tuple[str, int, int], dict[int, str]] = {}
+
+
+def book_en_name(book_zh: str) -> str:
+    """將繁體中文書卷全名轉為英文書卷名（如「創世記」->「Genesis」）。"""
+    return BY_ZH_EN.get(book_zh, book_zh)
+
+
+def fetch_chapter_en(book_zh: str, chapter: int, translation: str = "NRSVCE") -> dict:
+    """從 bolls.life 抓取英文聖經全章經文 {經號: 經文}（預設 NRSVCE，符合英國循道會慣例）。"""
+    book_num = BY_ZH_NUM[book_zh]
+    cache_key = (translation, book_num, chapter)
+    if cache_key in _EN_CACHE:
+        return _EN_CACHE[cache_key]
+    url = f"https://bolls.life/get-text/{translation}/{book_num}/{chapter}/"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    raw = urllib.request.urlopen(req, timeout=20).read().decode("utf-8")
+    items = json.loads(raw)
+    verses: dict[int, str] = {}
+    for it in items:
+        num = int(it["verse"])
+        txt = re.sub(r"<[^>]+>", "", str(it.get("text", "")))
+        txt = html.unescape(txt)
+        txt = re.sub(r"\s+", " ", txt).strip()
+        verses[num] = txt
+    _EN_CACHE[cache_key] = verses
+    return verses
+
+
+def fetch_passage_en(book_zh: str, chapter: int, v_start: int | None = None,
+                     v_end: int | None = None, translation: str = "NRSVCE") -> dict:
+    """截取單章英文聖經範圍經文；v_start/v_end 省略即全章。"""
+    verses = fetch_chapter_en(book_zh, chapter, translation=translation)
+    if v_start is None:
+        return verses
+    v_end = v_end or v_start
+    return {k: verses[k] for k in range(v_start, v_end + 1) if k in verses}
+
+
 if __name__ == "__main__":
     for ref in [("何西阿書", 11, 1, 11), ("馬太福音", 5, 1, 12),
                 ("詩篇", 78, 1, 7), ("以弗所書", 2, 1, 10),
