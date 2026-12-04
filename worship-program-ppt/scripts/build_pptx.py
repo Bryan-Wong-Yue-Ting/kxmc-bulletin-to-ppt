@@ -304,6 +304,17 @@ def add_text(slide, lines, left, top, width, height, align=PP_ALIGN.CENTER,
         _apply_kinsoku(p)
         text, size, bold = (line if isinstance(line, tuple)
                              else (line, default_size, default_bold))
+        # 所有以「啓：」「啟：」「應：」開頭嘅左對齊段落統一套用懸掛縮排
+        # （第 2 行起自動對齊第 1 行正文首字，唔改變原文同字號）
+        m_hang = (re.match(r"^(啟|啓|應)([：:])", text)
+                  if align == PP_ALIGN.LEFT else None)
+        if m_hang:
+            hang_em = 2.0 if m_hang.group(2) == "：" else 1.5
+            hang_emu = int(round(hang_em * size * 12700))
+            pPr = p._p.get_or_add_pPr()
+            pPr.set("marL", str(hang_emu))
+            pPr.set("indent", str(-hang_emu))
+
         m_resp = (_RE_RESPONSIVE_PREFIX.match(text)
                   if (bold_responsive and not bold) else None)
         if m_resp:
@@ -709,6 +720,142 @@ RESPONSE_EN = {
 }
 
 
+def _style_transparent_cell(cell, bottom_cm=0.7):
+    """將表格儲存格設為完全透明無邊框，並靠頂對齊。"""
+    tcPr = cell._tc.get_or_add_tcPr()
+    for tag in ("a:lnL", "a:lnR", "a:lnT", "a:lnB", "a:solidFill", "a:noFill"):
+        old = tcPr.find(qn(tag))
+        if old is not None:
+            tcPr.remove(old)
+    for tag in ("a:lnL", "a:lnR", "a:lnT", "a:lnB"):
+        ln = etree.SubElement(tcPr, qn(tag))
+        etree.SubElement(ln, qn("a:noFill"))
+    etree.SubElement(tcPr, qn("a:noFill"))
+    cell.vertical_anchor = MSO_ANCHOR.TOP
+    cell.margin_left = Cm(0.3)
+    cell.margin_right = Cm(0.3)
+    cell.margin_top = Cm(0.1)
+    cell.margin_bottom = Cm(bottom_cm)
+
+
+def _fill_cell_text(cell, text, font_pt):
+    tf = cell.text_frame
+    tf.word_wrap = True
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.LEFT
+    p.line_spacing = 1.1
+    _apply_kinsoku(p)
+    r = p.add_run()
+    r.text = _protect_no_leading_punct(text)
+    set_run(r, font_pt, False)
+
+
+def _est_bilingual_verse_h_cm(ref, t_zh, t_en, zh_pt, en_pt, col_w_cm=13.7, gap_cm=0.75):
+    zh_lines = _est_para_lines(f"{ref}　{t_zh}", zh_pt, box_w_cm=col_w_cm)
+    en_lines = _est_para_lines(f"{ref} {t_en}", en_pt, box_w_cm=col_w_cm)
+    zh_h_cm = zh_lines * zh_pt * 1.15 / 28.3465
+    en_h_cm = en_lines * en_pt * 1.15 / 28.3465
+    return max(zh_h_cm, en_h_cm) + gap_cm
+
+
+def _add_bilingual_verse_table(slide, chunk, zh_pt, en_pt):
+    """用透明無邊框三欄表格（左中 14.3cm｜中距 1.1cm｜右英 14.2cm）排雙語經文：
+    每節佔獨立一列，確保每節中英文首行喺同一高度開始，兩邊各自自然換行，
+    較短嗰邊下方自動留白，下一節等上一節較長嗰邊完結後再同一高度開始。"""
+    n_rows = len(chunk)
+    row_heights = [
+        _est_bilingual_verse_h_cm(
+            ref, t_zh, t_en, zh_pt, en_pt,
+            gap_cm=(0.75 if idx < n_rows - 1 else 0.2),
+        )
+        for idx, (ref, t_zh, t_en) in enumerate(chunk)
+    ]
+    total_h_cm = min(BOX_H_CM, sum(row_heights))
+    top_cm = BOX_T_CM + max(0.0, (BOX_H_CM - total_h_cm) / 2.0)
+
+    tbl_shape = slide.shapes.add_table(
+        n_rows, 3, Cm(2.0), Cm(top_cm), Cm(29.6), Cm(total_h_cm)
+    )
+    tbl = tbl_shape.table
+    tblPr = tbl._tbl.tblPr
+    for attr in ("firstRow", "bandRow", "firstCol", "lastCol", "lastRow", "bandCol"):
+        tblPr.set(attr, "0")
+    old_style = tblPr.find(qn("a:tableStyleId"))
+    if old_style is not None:
+        tblPr.remove(old_style)
+
+    tbl.columns[0].width = Cm(14.3)
+    tbl.columns[1].width = Cm(1.1)
+    tbl.columns[2].width = Cm(14.2)
+
+    for idx, (ref, t_zh, t_en) in enumerate(chunk):
+        tbl.rows[idx].height = Cm(max(1.2, row_heights[idx]))
+        bottom_gap = 0.7 if idx < n_rows - 1 else 0.15
+        c_zh = tbl.cell(idx, 0)
+        c_sp = tbl.cell(idx, 1)
+        c_en = tbl.cell(idx, 2)
+        _style_transparent_cell(c_zh, bottom_cm=bottom_gap)
+        _style_transparent_cell(c_sp, bottom_cm=bottom_gap)
+        _style_transparent_cell(c_en, bottom_cm=bottom_gap)
+        _fill_cell_text(c_zh, f"{ref}　{t_zh}", zh_pt)
+        _fill_cell_text(c_en, f"{ref} {t_en}", en_pt)
+
+
+def _render_bilingual_reading_group(prs, header_ref, verses, per_page, bg_path):
+    # 左中右英逐節對齊排版：左欄中文 26pt、右欄英文 20pt，每頁最多 per_page 節；
+    # 若兩節估算高度總和超出白色面板高度，自動拆成 1 節 1 頁。
+    zh_pt, en_pt = 26, 20
+    i = 0
+    while i < len(verses):
+        chunk = verses[i:i + per_page]
+        if len(chunk) > 1:
+            est_sum = sum(
+                _est_bilingual_verse_h_cm(
+                    ref, t_zh, t_en, zh_pt, en_pt,
+                    gap_cm=(0.75 if idx < len(chunk) - 1 else 0.2),
+                )
+                for idx, (ref, t_zh, t_en) in enumerate(chunk)
+            )
+            if est_sum > BOX_H_CM:
+                chunk = [verses[i]]
+        i += len(chunk)
+
+        s = blank(prs, bg_path)
+        hdr_sz = 26 if len(header_ref) > 30 else 30
+        add_text(s, [(header_ref, hdr_sz, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                 align=PP_ALIGN.LEFT)
+        _add_bilingual_divider_line(s)
+        _add_bilingual_verse_table(s, chunk, zh_pt, en_pt)
+
+
+def _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path):
+    # 單語中文經文排版：預設每頁 per_page 節，每節之間隔一個空行；
+    # 若兩節加空行喺 36pt 會超出白色面板，自動拆成 1 節 1 頁。
+    i = 0
+    while i < len(verses):
+        chunk = verses[i:i + per_page]
+        if len(chunk) > 1:
+            test_lines = []
+            for j, (ref, txt, _) in enumerate(chunk):
+                if j > 0:
+                    test_lines.append(" ")
+                test_lines.append(f"{ref}　{txt}")
+            if not _fits_box(test_lines, 36):
+                chunk = [verses[i]]
+        i += len(chunk)
+
+        s = blank(prs, bg_path)
+        add_text(s, [(header_ref, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                 align=PP_ALIGN.LEFT)
+        display_lines = []
+        for j, (ref, text, _) in enumerate(chunk):
+            if j > 0:
+                display_lines.append((" ", 36, False))
+            display_lines.append((f"{ref}　{text}", 36, False))
+        add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
+                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+
+
 def reading_pages(prs, zh, en, ref_text, segments, response="word",
                   per_page=2, bg_path=None, bilingual=False,
                   en_translation="NRSVCE"):
@@ -750,68 +897,9 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
                 verses.append((f"{seg['chapter']}:{num}", text_zh, v_en.get(num, "")))
 
         if bilingual:
-            # 左中右英雙欄經文排版：左欄中文 26pt、右欄英文 20pt，每頁最多 2 節，超出即拆 1 節 1 頁
-            zh_pt, en_pt = 26, 20
-            col_w_cm = 14.2
-            i = 0
-            while i < len(verses):
-                chunk = verses[i:i + per_page]
-                if len(chunk) > 1:
-                    test_zh, test_en = [], []
-                    for j, (ref, t_zh, t_en) in enumerate(chunk):
-                        if j > 0:
-                            test_zh.append(" ")
-                            test_en.append(" ")
-                        test_zh.append(f"{ref}　{t_zh}")
-                        test_en.append(f"{ref} {t_en}")
-                    if (not _fits_box(test_zh, zh_pt, box_w_cm=col_w_cm)
-                            or not _fits_box(test_en, en_pt, box_w_cm=col_w_cm)):
-                        chunk = [verses[i]]
-                i += len(chunk)
-
-                s = blank(prs, bg_path)
-                hdr_sz = 26 if len(header_ref) > 30 else 30
-                add_text(s, [(header_ref, hdr_sz, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
-                         align=PP_ALIGN.LEFT)
-                zh_lines, en_lines = [], []
-                for j, (ref, t_zh, t_en) in enumerate(chunk):
-                    if j > 0:
-                        zh_lines.append((" ", zh_pt, False))
-                        en_lines.append((" ", en_pt, False))
-                    zh_lines.append((f"{ref}　{t_zh}", zh_pt, False))
-                    en_lines.append((f"{ref} {t_en}", en_pt, False))
-                add_text(s, zh_lines, Cm(2.0), Cm(2.6), Cm(14.3), Cm(14.2),
-                         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
-                _add_bilingual_divider_line(s)
-                add_text(s, en_lines, Cm(17.4), Cm(2.6), Cm(14.2), Cm(14.2),
-                         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+            _render_bilingual_reading_group(prs, header_ref, verses, per_page, bg_path)
         else:
-            # 單語中文經文排版：預設每頁 per_page 節，每節之間隔一個空行；
-            # 若兩節加空行喺 36pt 會超出白色面板，自動拆成 1 節 1 頁。
-            i = 0
-            while i < len(verses):
-                chunk = verses[i:i + per_page]
-                if len(chunk) > 1:
-                    test_lines = []
-                    for j, (ref, txt, _) in enumerate(chunk):
-                        if j > 0:
-                            test_lines.append(" ")
-                        test_lines.append(f"{ref}　{txt}")
-                    if not _fits_box(test_lines, 36):
-                        chunk = [verses[i]]
-                i += len(chunk)
-
-                s = blank(prs, bg_path)
-                add_text(s, [(header_ref, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
-                         align=PP_ALIGN.LEFT)
-                display_lines = []
-                for j, (ref, text, _) in enumerate(chunk):
-                    if j > 0:
-                        # 每一節之後隔一個空行
-                        display_lines.append((" ", 36, False))
-                    display_lines.append((f"{ref}　{text}", 36, False))
-                add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
-                         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+            _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path)
 
     s = blank(prs, bg_path)
     a, b = RESPONSE.get(response, RESPONSE["word"])
