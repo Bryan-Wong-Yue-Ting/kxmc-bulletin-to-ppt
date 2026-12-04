@@ -1449,6 +1449,33 @@ def build(prs, spec, bg_path):
                 CHURCH_LOGO, Cm(31.02), Cm(16.59), Cm(1.69), Cm(1.69)
             )
 
+    # 修正 python-pptx 已知 bug：寫入 Speaker Notes 後有 notesMaster 關聯但漏寫
+    # <p:notesMasterIdLst>，導致 WhatsApp / iOS QuickLook / Keynote 等嚴格檢視器開唔到檔
+    _ensure_notes_master_id_lst(prs)
+
+
+def _ensure_notes_master_id_lst(prs):
+    pres_el = prs.element
+    if pres_el.find(qn("p:notesMasterIdLst")) is not None:
+        return
+    nm_rid = None
+    for rel in prs.part.rels.values():
+        if rel.reltype.endswith("/notesMaster"):
+            nm_rid = rel.rId
+            break
+    if not nm_rid:
+        return
+    nm_lst = etree.Element(qn("p:notesMasterIdLst"))
+    nm_id = etree.SubElement(nm_lst, qn("p:notesMasterId"))
+    nm_id.set(qn("r:id"), nm_rid)
+    # 嚴格依 OOXML 順序插入於 <p:sldMasterIdLst> 之後、<p:sldIdLst> 之前
+    sld_master = pres_el.find(qn("p:sldMasterIdLst"))
+    if sld_master is not None:
+        idx = list(pres_el).index(sld_master) + 1
+        pres_el.insert(idx, nm_lst)
+    else:
+        pres_el.insert(0, nm_lst)
+
 
 def main():
     ap = argparse.ArgumentParser(description="崇拜程序表 → PPTX 骨架")
