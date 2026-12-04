@@ -102,30 +102,87 @@ def book_en_name(book_zh: str) -> str:
     return BY_ZH_EN.get(book_zh, book_zh)
 
 
-def fetch_chapter_en(book_zh: str, chapter: int, translation: str = "NRSVCE") -> dict:
-    """從 bolls.life 抓取英文聖經全章經文 {經號: 經文}（預設 NRSVCE，符合英國循道會慣例）。"""
-    book_num = BY_ZH_NUM[book_zh]
-    cache_key = (translation, book_num, chapter)
-    if cache_key in _EN_CACHE:
-        return _EN_CACHE[cache_key]
-    url = f"https://bolls.life/get-text/{translation}/{book_num}/{chapter}/"
+_BIBLEHUB_SLUG_OVERRIDES = {
+    "Song of Songs": "songs",
+}
+
+
+def _biblehub_slug(book_zh: str) -> str:
+    en = book_en_name(book_zh)
+    if en in _BIBLEHUB_SLUG_OVERRIDES:
+        return _BIBLEHUB_SLUG_OVERRIDES[en]
+    return en.lower().replace(" ", "_")
+
+
+def _fetch_chapter_niv(book_zh: str, chapter: int) -> dict:
+    """從 biblehub.com/niv 抓取 NIV 英文聖經全章經文 {經號: 經文}。"""
+    slug = _biblehub_slug(book_zh)
+    url = f"https://biblehub.com/niv/{slug}/{chapter}.htm"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    raw = urllib.request.urlopen(req, timeout=20).read().decode("utf-8")
-    items = json.loads(raw)
+    body = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", errors="ignore")
+    start = body.find('<div class="chap">')
+    chunk = body[start:] if start != -1 else body
+    for stop_pat in (
+        '<a name="footnotes"',
+        '<p class="fn">',
+        '<div class="fn"',
+        '<div id="botbox"',
+        '<div class="vheading"',
+        "Footnotes:",
+    ):
+        pos = chunk.find(stop_pat)
+        if pos != -1:
+            chunk = chunk[:pos]
+    chunk = re.sub(r'<p class="sectionhead"[^>]*>.*?</p>', " ", chunk, flags=re.S)
+    chunk = re.sub(r'<span class="nivfootnote"[^>]*>.*?</span>', "", chunk, flags=re.S)
+    chunk = re.sub(r"<sup[^>]*>.*?</sup>", "", chunk, flags=re.S)
+    parts = re.split(
+        r'<span class="reftext"[^>]*>.*?<b>(\d+)</b>.*?</span>', chunk, flags=re.S
+    )
     verses: dict[int, str] = {}
-    for it in items:
-        num = int(it["verse"])
-        txt = re.sub(r"<[^>]+>", "", str(it.get("text", "")))
+    for i in range(1, len(parts), 2):
+        num = int(parts[i])
+        txt = re.sub(r"<[^>]+>", " ", parts[i + 1])
         txt = html.unescape(txt)
         txt = re.sub(r"\s+", " ", txt).strip()
+        txt = re.sub(r"\s+([,.;:!?’”])", r"\1", txt)
+        txt = re.sub(r"([‘“])\s+", r"\1", txt)
         verses[num] = txt
+    if not verses:
+        raise RuntimeError(f"抓唔到 NIV 經文內容：{url}")
+    return verses
+
+
+def fetch_chapter_en(book_zh: str, chapter: int, translation: str = "NIV") -> dict:
+    """抓取英文聖經全章經文 {經號: 經文}（預設 NIV；另支援 NRSVCE / ESV / NLT）。"""
+    trans = (translation or "NIV").upper()
+    book_num = BY_ZH_NUM[book_zh]
+    cache_key = (trans, book_num, chapter)
+    if cache_key in _EN_CACHE:
+        return _EN_CACHE[cache_key]
+
+    if trans == "NIV":
+        verses = _fetch_chapter_niv(book_zh, chapter)
+    else:
+        url = f"https://bolls.life/get-text/{trans}/{book_num}/{chapter}/"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        raw = urllib.request.urlopen(req, timeout=20).read().decode("utf-8")
+        items = json.loads(raw)
+        verses = {}
+        for it in items:
+            num = int(it["verse"])
+            txt = re.sub(r"<[^>]+>", "", str(it.get("text", "")))
+            txt = html.unescape(txt)
+            txt = re.sub(r"\s+", " ", txt).strip()
+            verses[num] = txt
+
     _EN_CACHE[cache_key] = verses
     return verses
 
 
 def fetch_passage_en(book_zh: str, chapter: int, v_start: int | None = None,
-                     v_end: int | None = None, translation: str = "NRSVCE") -> dict:
-    """截取單章英文聖經範圍經文；v_start/v_end 省略即全章。"""
+                     v_end: int | None = None, translation: str = "NIV") -> dict:
+    """截取單章英文聖經範圍經文；v_start/v_end 省略即全章（預設 NIV）。"""
     verses = fetch_chapter_en(book_zh, chapter, translation=translation)
     if v_start is None:
         return verses

@@ -35,7 +35,7 @@
 | `communion_call` | 聖餐啟應文：分隔頁＋固定 4 頁（上帝是靈／光／權能／愛，左對齊上下置中，唔加「這是主的話語」） | `zh`（可選，預設 `"聖餐啟應文"`）、`en`（可選）、`body_size`（可選，預設 `32`） |
 | `advent` | 將臨期／聖誕期啓應宣召＋燃點蠟燭頁（自動讀取 `references/seasonal-liturgy.json`） | `week`（`1`–`5`）或 `date`（如 `"2026-12-06"`）、`season`（可選，預設 `"advent_2026"`） |
 | `responsive` | 自訂特別節期啓應宣召／禮文頁 | `zh`、`en`、`pages`（每頁字串陣列）、`subtitle`（可選）、`header`（可選）、`body_size`（可選） |
-| `reading` | 經文段：分隔頁＋逐頁經文＋回應頁（跨多卷書時每轉書卷自動開新頁並換該卷頁首標題；聯合崇拜自動出**左中右英**雙語經文） | `zh`、`en`、`ref`（字串或字串陣列）、`segments`、`response`、`bilingual`（可選，聯合崇拜預設 `true`）、`en_translation`（可選，預設 `"NRSVCE"`） |
+| `reading` | 經文段：分隔頁＋逐頁經文＋回應頁（跨多卷書時每轉書卷自動開新頁並換該卷頁首標題；聯合崇拜自動出**左中右英**逐節對齊雙語經文） | `zh`、`en`、`ref`（字串或字串陣列）、`segments`、`response`、`bilingual`（可選，聯合崇拜預設 `true`）、`en_translation`（可選，預設 `"NIV"`） |
 | `hymn` | 詩歌標題頁＋歌詞頁（無歌詞時退回占位頁） | `title`、`source`（可選）、`slides`（或雙語分開 `slides_zh`＋`slides_en`）、`lyrics_status`（`verified`/`draft`/`need_fix`/`missing`）、`lyrics_url`、`lyrics_note`、`body_size`（可選）、`note`（無歌詞時自訂占位提示） |
 | `sermon` | 講道標題頁（講道圖文頁不屬骨架） | `title`、`speaker`、`interpreter`（可選，預設繼承 `meta.interpreter`） |
 | `creed` | 使徒信經：分隔頁＋4 頁（內建固定禮文；聯合崇拜出**左中右英**雙語對照） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true`） |

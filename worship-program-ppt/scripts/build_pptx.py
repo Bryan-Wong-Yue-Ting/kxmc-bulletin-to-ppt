@@ -848,7 +848,7 @@ def _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path):
 
 def reading_pages(prs, zh, en, ref_text, segments, response="word",
                   per_page=2, bg_path=None, bilingual=False,
-                  en_translation="NRSVCE"):
+                  en_translation="NIV"):
     # 按書卷順序分組：同卷書連續段落歸同一組；轉書卷時自動開新頁並換頁首書卷標題
     groups = []
     for seg in segments:
@@ -1295,7 +1295,7 @@ def build(prs, spec, bg_path):
                 it.get("response", "word"),
                 bg_path=bg_path,
                 bilingual=it.get("bilingual", is_joint),
-                en_translation=it.get("en_translation", meta.get("en_bible", "NRSVCE")),
+                en_translation=it.get("en_translation", meta.get("en_bible", "NIV")),
             )
 
         elif t == "hymn":
