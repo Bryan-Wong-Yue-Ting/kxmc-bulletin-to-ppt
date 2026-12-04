@@ -2,5 +2,6 @@ __pycache__/
 *.pyc
 *.pyo
 *.pptx
+!worship-program-ppt/assets/*.pptx
 program.json
 program_*.json

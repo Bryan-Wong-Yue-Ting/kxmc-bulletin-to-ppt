@@ -12,6 +12,8 @@
     python3 build_pptx.py --spec program.json --out "output.pptx" --bg ../assets/bg_sunrise.png
 """
 import argparse
+import copy
+import io
 import json
 import math
 import os
@@ -37,6 +39,7 @@ SLIDE_H = Cm(19.05)
 DEFAULT_BG = os.path.join(HERE, "..", "assets", "bg_sunrise.png")
 AMEN_BG = os.path.join(HERE, "..", "assets", "bg_amen.png")
 AMEN_SCORE = os.path.join(HERE, "..", "assets", "amen_score.png")
+COMMUNION_PPTX = os.path.join(HERE, "..", "assets", "communion_liturgy.pptx")
 SEASONAL_LITURGY_PATH = os.path.join(HERE, "..", "references", "seasonal-liturgy.json")
 
 # ── 固定禮文（照手做版本原文；變動時以 references/liturgy.md 為準）─────────────
@@ -61,6 +64,45 @@ LORD_PRAYER = [
 ]
 
 DOXOLOGY = ["萬物都是從主而來", "我們把從主而來的獻給主", "阿們"]
+
+COMMUNION_CALL = [
+    [
+        "主席：上帝是靈。",
+        "所以拜祂的，",
+        "必須用心靈和誠實拜祂。",
+        "",
+        "會眾：榮耀歸於至高之處的上帝。",
+    ],
+    [
+        "主席：上帝是光。",
+        "我們若在光明中行，",
+        "如同上帝在光明中，",
+        "就彼此相交；",
+        "我們誠然是與父，",
+        "並祂兒子耶穌基督相交的。",
+        "",
+        "會眾：榮耀歸於至高之處的上帝。",
+    ],
+    [
+        "主席：上帝是權能。",
+        "凡等待耶和華的，",
+        "必重新得力，",
+        "他們必如鷹展翅上騰，",
+        "他們奔跑卻不困倦，",
+        "行走卻不疲乏。",
+        "",
+        "會眾：榮耀歸於至高之處的上帝。",
+    ],
+    [
+        "主席：上帝是愛。",
+        "你看父賜給我們的是何等的慈愛，",
+        "使我們得稱為上帝的兒女。",
+        "主為我們捨己，",
+        "我們從此就知道何為愛。",
+        "",
+        "會眾：榮耀歸於至高之處的上帝。",
+    ],
+]
 
 BENEDICTION = [
     ["啓：願以馬內利的真神賜福給你，保護你和你所愛的人。",
@@ -620,9 +662,124 @@ def advent_pages(prs, week=None, date=None, season="advent_2026", bg_path=None):
     divider(prs, chosen["candle_zh"], chosen["candle_en"], chosen["candle_desc"], bg_path)
 
 
+def communion_call_pages(prs, zh="聖餐啟應文", en="COMMUNION CALL TO WORSHIP",
+                         body_size=32, bg_path=None):
+    """聖餐主日固定 4 頁聖餐啟應文：前面 1 頁分隔頁，跟住 4 頁內容（左對齊上下置中，唔加『這是主的話語』）。"""
+    divider(prs, zh, en, bg_path=bg_path)
+    for page in COMMUNION_CALL:
+        s = blank(prs, bg_path)
+        add_text(s, [(zh, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                 align=PP_ALIGN.LEFT)
+        display_lines = [
+            ((" ", 16, False) if ln == "" else (ln, body_size, False))
+            for ln in page
+        ]
+        add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
+                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+
+
+def _remap_rids(elem, src_part, dest_part):
+    r_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    for node in elem.iter():
+        for attr in list(node.attrib.keys()):
+            if attr.startswith(f"{{{r_ns}}}"):
+                old_rid = node.attrib[attr]
+                if old_rid not in src_part.rels:
+                    continue
+                rel = src_part.rels[old_rid]
+                if rel.is_external:
+                    new_rid = dest_part.relate_to(
+                        rel.target_ref, rel.reltype, is_external=True
+                    )
+                elif "/image" in rel.reltype:
+                    _, new_rid = dest_part.get_or_add_image_part(
+                        io.BytesIO(rel.target_part.blob)
+                    )
+                else:
+                    new_rid = dest_part.relate_to(rel.target_part, rel.reltype)
+                node.attrib[attr] = new_rid
+
+
+def _resolve_placeholder_runs(sp_el):
+    """移除 <p:ph> 後，補齊原本由聖餐禮文母版／段落樣式繼承嘅深藍字色與 Microsoft YaHei 字體。"""
+    nvPr = sp_el.find(f".//{qn('p:nvPr')}")
+    if nvPr is None:
+        return
+    ph = nvPr.find(qn("p:ph"))
+    if ph is None:
+        return
+    nvPr.remove(ph)
+
+    for p in sp_el.findall(f".//{qn('a:p')}"):
+        pPr = p.find(qn("a:pPr"))
+        fallback_hex = "002060"
+        if pPr is not None:
+            bu_srgb = pPr.find(f"{qn('a:buClr')}/{qn('a:srgbClr')}")
+            if bu_srgb is not None and bu_srgb.get("val"):
+                fallback_hex = bu_srgb.get("val")
+        for r in p.findall(qn("a:r")):
+            rPr = r.find(qn("a:rPr"))
+            if rPr is None:
+                rPr = etree.Element(qn("a:rPr"))
+                r.insert(0, rPr)
+            if rPr.get("b") is None:
+                rPr.set("b", "1")
+            if rPr.find(qn("a:solidFill")) is None:
+                sf = etree.Element(qn("a:solidFill"))
+                clr = etree.SubElement(sf, qn("a:srgbClr"))
+                clr.set("val", fallback_hex)
+                rPr.insert(0, sf)
+            if rPr.find(qn("a:latin")) is None:
+                etree.SubElement(rPr, qn("a:latin")).set("typeface", FONT)
+            if rPr.find(qn("a:ea")) is None:
+                etree.SubElement(rPr, qn("a:ea")).set("typeface", FONT)
+
+
+def communion_pages(prs, template_path=None):
+    """原封不動複製 assets/communion_liturgy.pptx（33 頁聖餐禮文：白底十字架荊棘冠冕背景、
+    中英雙語禮文、第 28 頁領餐路線圖，以及第 31–33 頁主禮祝福與差遣）。"""
+    src_path = os.path.abspath(template_path or COMMUNION_PPTX)
+    if not os.path.exists(src_path):
+        raise FileNotFoundError(f"找不到聖餐禮文模板：{src_path}")
+    src_prs = Presentation(src_path)
+
+    for src_slide in src_prs.slides:
+        dest_slide = prs.slides.add_slide(prs.slide_layouts[6])
+        dest_cSld = dest_slide.element.find(qn("p:cSld"))
+        old_bg = dest_cSld.find(qn("p:bg"))
+        if old_bg is not None:
+            dest_cSld.remove(old_bg)
+
+        src_bg = src_slide.element.find(qn("p:cSld")).find(qn("p:bg"))
+        if src_bg is not None:
+            new_bg = copy.deepcopy(src_bg)
+            _remap_rids(new_bg, src_slide.part, dest_slide.part)
+            dest_cSld.insert(0, new_bg)
+        else:
+            layout_bg = src_slide.slide_layout.element.find(qn("p:cSld")).find(qn("p:bg"))
+            if layout_bg is not None:
+                new_bg = copy.deepcopy(layout_bg)
+                _remap_rids(new_bg, src_slide.slide_layout.part, dest_slide.part)
+                dest_cSld.insert(0, new_bg)
+
+        dest_tree = dest_slide.shapes._spTree
+        next_id = 2
+        for child in src_slide.shapes._spTree:
+            if child.tag in (qn("p:nvGrpSpPr"), qn("p:grpSpPr")):
+                continue
+            new_el = copy.deepcopy(child)
+            _resolve_placeholder_runs(new_el)
+            _remap_rids(new_el, src_slide.part, dest_slide.part)
+            for cNvPr in new_el.findall(f".//{qn('p:cNvPr')}"):
+                cNvPr.set("id", str(next_id))
+                next_id += 1
+            dest_tree.append(new_el)
+
+
 # ── 各環節分派 ───────────────────────────────────────────────────────────────
 def build(prs, spec, bg_path):
     meta = spec.get("meta", {})
+    has_communion = any(it.get("type") == "communion" for it in spec.get("items", []))
 
     # 封面
     s = blank(prs, bg_path)
@@ -655,6 +812,15 @@ def build(prs, spec, bg_path):
 
         elif t == "divider":
             divider(prs, it["zh"], it["en"], it.get("extra"), bg_path)
+
+        elif t == "communion_call":
+            communion_call_pages(
+                prs,
+                zh=it.get("zh", "聖餐啟應文"),
+                en=it.get("en", "COMMUNION CALL TO WORSHIP"),
+                body_size=it.get("body_size", 32),
+                bg_path=bg_path,
+            )
 
         elif t == "advent":
             advent_pages(
@@ -728,12 +894,18 @@ def build(prs, spec, bg_path):
             announcement_pages(prs, it["title_zh"], it["title_en"], it["items"],
                                body_size=it.get("body_size", 36), bg_path=bg_path)
 
+        elif t == "communion":
+            communion_pages(prs, template_path=it.get("pptx_path"))
+
         elif t == "sending":
             extra = (it.get("placeholder") if "placeholder" in it
                      else "【詩歌待補：程序表未列明詩名】")
             divider(prs, "差遣詩歌", "SENDING FORTH", extra or None, bg_path)
 
         elif t == "benediction":
+            if has_communion and not it.get("force", False):
+                print("[info] skipped duplicate benediction (already in communion slides 31-33)")
+                continue
             divider(prs, "祝福", "BENEDICTION", bg_path=bg_path)
             liturgy_pages(prs, None, BENEDICTION, body_size=40, bg_path=bg_path)
 

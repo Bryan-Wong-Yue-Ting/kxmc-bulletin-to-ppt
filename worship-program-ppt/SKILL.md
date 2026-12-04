@@ -1,13 +1,13 @@
 ---
 name: worship-program-ppt
-description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）轉成固定格式的本地 .pptx 投影初稿。自動擺放封面（於 Speaker Notes 記錄所用 Bulletin 檔名）、環節分隔頁、RCUV 和合本修訂版（神版）經文、詩歌歌詞頁（對接 Google Drive「03 Lyrics Library」verified_/draft_/need_fix_ 檔名前綴分流庫，新歌自動上網查詞並存 draft_ Google Doc，於 Speaker Notes 記錄狀態與來源 URL）、內建固定禮文（使徒信經、主禱文、獻禮文、祝福啟應文）、代禱與家事分頁，並套用內嵌通用背景。家事分享只把粗體／標題標註（如【】開頭）嘅事項放上投影，普通字體通告保留喺 PDF 唔入 PPT。當使用者提到崇拜程序表、主日崇拜、教會投影、詩歌／歌詞／經文／家事分享排PPT，或要把一份崇拜通告文件轉成投影片時使用。
+description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）轉成固定格式的本地 .pptx 投影初稿。自動擺放封面（於 Speaker Notes 記錄所用 Bulletin 檔名）、環節分隔頁、RCUV 和合本修訂版（神版）經文、詩歌歌詞頁（對接 Google Drive「03 Lyrics Library」verified_/draft_/need_fix_ 檔名前綴分流庫，新歌自動上網查詞並存 draft_ Google Doc，於 Speaker Notes 記錄狀態與來源 URL）、內建固定禮文（使徒信經、主禱文、獻禮文、聖餐啟應文、聖餐禮文 33 頁模板、祝福啟應文）、代禱與家事分頁，並套用內嵌通用背景。家事分享只把粗體／標題標註（如【】開頭）嘅事項放上投影，普通字體通告保留喺 PDF 唔入 PPT。當使用者提到崇拜程序表、主日崇拜、教會投影、聖餐主日、詩歌／歌詞／經文／家事分享排PPT，或要把一份崇拜通告文件轉成投影片時使用。
 ---
 
 # 崇拜程序表 → 固定格式 PPTX 生成器
 
 ## 用途
 
-輸入一份粵語主日崇拜程序表（PDF／Word／純文字），輸出 16:9 本地 `.pptx` 初稿：版面、字號、背景、固定禮文、經文排版、詩歌歌詞頁照既有教會慣例；講道圖文頁、特別節期禱文（如燃點將臨期蠟燭禱文）與詩歌專用背景留待人手或向教會同工索取原文補上。
+輸入一份粵語主日崇拜程序表（PDF／Word／純文字），輸出 16:9 本地 `.pptx` 初稿：版面、字號、背景、固定禮文（含聖餐主日固定聖餐啟應文與 33 頁聖餐禮文）、經文排版、詩歌歌詞頁照既有教會慣例；講道圖文頁、未預存之特別節期禱文與詩歌專用背景留待人手或向教會同工索取原文補上。
 
 ## 工作流程
 
@@ -15,7 +15,10 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
    - **跨月取檔規則**：每逢星期六 10:00 後於 Google Drive `Bulletin` 資料夾**同時掃描「本月」同「下月」兩個 `YYYY-MM` 子資料夾**（避免月尾 Bulletin 放咗去下個月），以檔名日期（`DD.MM.YYYY`）篩選**粵語**程序表（`粵_`），揀**版本號最大**嘅一份（`v2` > `v1` > 無版號 > 草稿）；如果搵唔到就喺 `HANDOFF` 寫明。
    - 把完整 Bulletin 檔名填入 `meta.bulletin_file`（會自動寫入第 1 頁封面 Speaker Notes）。
    - 用 PDF／文件工具讀取程序表，識別崇拜次序、環節、詩名出處、經文參考、代禱事項、家事消息（核對粗體／【】標題）。
-   - **特別節期偵測與主動詢問（年年唔同，唔清楚就問）**：特別節期禮文**每年都會唔同**，絕對唔好將往年禮文直接套落新一年。如發現程序表有任何**同平時唔一樣嘅環節**（例如將臨期啓應宣召、燃點將臨期蠟燭、聖餐、洗禮／入會禮、棕枝主日、受苦節、復活節、聖靈降臨節、聯合崇拜，或任何只有環節名但無正文／唔清楚點處理嘅項目）：
+   - **聖餐主日固定環節（已內建，直接套用）**：
+     - 見到「**聖餐啟應文**」（程序表唔會列聖經章節）：喺 spec 放入 `{"type": "communion_call"}`（自動出 1 頁分隔頁＋4 頁固定啟應文：上帝是靈／光／權能／愛，唔加「這是主的話語」）。
+     - 見到「**聖餐禮**」或「**聖餐禮文**」：喺 spec 放入 `{"type": "communion"}`（原封不動插入 `assets/communion_liturgy.pptx` 全套 33 頁，保留白底十字架背景、中英雙語禮文及領餐路線圖）。**注意：聖餐禮文第 31–33 頁已包埋主禮祝福與差遣，後面唔使再加 `benediction`（祝福啟應文），直接駁 `amen`（阿們頌）**。
+   - **特別節期偵測與主動詢問（年年唔同，唔清楚就問）**：特別節期禮文**每年都會唔同**，絕對唔好將往年禮文直接套落新一年。如發現程序表有任何其他**同平時唔一樣嘅環節**（例如將臨期啓應宣召、燃點將臨期蠟燭、洗禮／入會禮、棕枝主日、受苦節、復活節、聖靈降臨節、聯合崇拜，或任何只有環節名但無正文／唔清楚點處理嘅項目）：
      - 先查 `references/seasonal-liturgy.json` **對應當年同日**有冇預存禮文（例如 `advent_2026` 只限 2026 年這 5 個主日），有就套用並告知 Bryan；
      - 只要係**新一年**、庫內未預存、或者**有任何唔清楚之處**，**必須主動停低問 Bryan** 確認並索取當年原文後先完成最終初稿（特別節期禱文由 Bryan 負責，Franky 唔會處理亦唔會校對）。
 2. **處理詩歌歌詞（始禮詩、敬拜與讚美、奉獻詩歌、差遣詩歌）**：
@@ -39,18 +42,18 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
    python3 scripts/build_pptx.py --spec program.json --out "輸出.pptx"
    ```
    選用自訂背景：`--bg <圖片路徑>`（預設 `assets/bg_sunrise.png`）。
-5. **核對輸出**：檢查頁數、第 1 頁 Speaker Notes 有寫 Bulletin 檔名、經文節數與空行、每首歌嘅歌詞狀態（`verified` / `draft` / `missing`）同 Speaker Notes URL、雙語歌次序（先全中後全英）、結尾次序（差遣 → 祝福 → 阿們頌 → 奏樂 → 清潔）、家事配對有冇跨項。
+5. **核對輸出**：檢查頁數、第 1 頁 Speaker Notes 有寫 Bulletin 檔名、經文節數與空行、每首歌嘅歌詞狀態（`verified` / `draft` / `missing`）同 Speaker Notes URL、雙語歌次序（先全中後全英）、結尾次序（一般主日：差遣 → 祝福 → 阿們頌 → 奏樂 → 清潔；聖餐主日：聖餐禮文 33 頁 → 阿們頌 → 奏樂 → 清潔）、家事配對有冇跨項。
 6. **交待校對**：
    - 列出今週所用 Bulletin 檔名及每首歌狀態（`verified_`、`draft_`、`missing`）。
    - 校對完喺 Google Drive 將 `03 Lyrics Library` 內正確歌詞檔名前綴改為 `verified_`，有錯改為 `need_fix_` 並加備註。
-   - 講道圖文頁、特別節期禱文、詩歌專用背景按需要人手補上。
+   - 講道圖文頁、未預存之特別節期禱文、詩歌專用背景按需要人手補上。
 
 ## 規格參考
 
 - **版面／字號／配色／留白／過濾規則**：`references/format-spec.md`
 - **JSON 欄位、環節類型、家事配對規則**：`references/spec-schema.md`
 - **歌詞庫檔名前綴規範、可靠來源次序、Google Doc 模板與 `lyrics_lib.py` 用法**：`references/lyrics-library-format.md`
-- **固定禮文原文（信經、主禱文、獻禮文、祝福）**：`references/liturgy.md`
+- **固定禮文原文（信經、主禱文、獻禮文、聖餐啟應文、聖餐禮文、祝福）**：`references/liturgy.md` 及 `assets/communion_liturgy.pptx`
 - **特別節期禮文庫（2026 將臨期／聖誕期 5 主日與偵測規則）**：`references/seasonal-liturgy.md` 及 `references/seasonal-liturgy.json`
 - **經文 helper**：`scripts/rcuv_bible.py`，書卷對照 `scripts/rcuv_books.json`；來源 RCUV 神版 `https://rcuv.hkbs.org.hk/`。
 - **歌詞庫 helper**：`scripts/lyrics_lib.py`，對接 Google Drive「`03 Lyrics Library`」（單層資料夾＋`verified_` / `draft_` / `need_fix_` 前綴）。
@@ -61,6 +64,7 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
 - 詩歌歌詞先查 `03 Lyrics Library`（`verified_` → `draft_` → `need_fix_`），跟原詩集／官方歌詞原文（唔強行改「祢／你」），唔好憑記憶亂作；版權／詩集出處保留唔好刪；校對狀態同來源 URL 寫入詩歌標題頁 **Speaker Notes**，唔污染投影畫面。
 - 雙語詩歌標題拆兩行（中文 56 pt＋英文 36 pt），歌詞固定**先全部中文頁，再全部英文頁**。
 - 始禮詩、敬拜與讚美、奉獻詩歌、差遣詩歌配歌詞；序樂與退殿奏樂只出分隔頁。
+- 聖餐主日：`communion_call` 出分隔頁＋4 頁固定聖餐啟應文（唔加「這是主的話語」）；`communion` 原封不動插入 `assets/communion_liturgy.pptx`（33 頁，同步自 Google Drive `02 Template/聖餐禮文.pptx`），因為第 31–33 頁已含主禮祝福與差遣，後面唔再重複加 `benediction`，直接駁 `amen`。
 - 阿們頌固定兩頁：標題頁（56 pt）＋四疊阿們樂譜頁（白框闊 27 cm、36 pt 單行標題），用專用禱告手背景同內建樂譜圖，唔套用通用日出背景。
 - 封面只放主席、講員，唔加讀經／領詩／司琴／招待；封面 Speaker Notes 寫明所用 Bulletin 檔名。
 - 家事：**只有粗體／標題標註（如【】開頭）嘅事項先入 PPT**；普通字體通告保留喺 PDF，唔好照單全收。≤20 字短項先可同**相鄰同短項**合頁，按序列就近配對（1+2、3+4…），禁止跨項夾；超長項先按 36→32→30→28→26 pt 微調，仍超出則自動按段／句拆頁加 `（1/N）`。
@@ -68,6 +72,6 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
 
 ## 已知限制
 
-- 講道內容圖文頁、聖餐禮文長段、特別節期禱文（如燃點將臨期蠟燭）、詩歌專用背景唔屬自動範圍。
+- 講道內容圖文頁、未預存之特別節期禱文、詩歌專用背景唔屬自動範圍。
 - 經文 helper 目前以單章 segment 為單位；跨章就逐章拆 segment 傳入。
 - 依賴 `python-pptx`、`gdrive` CLI（讀寫 `03 Lyrics Library`）與網路存取（RCUV 及新歌查詞）；離線時改用已緩存或占位頁。

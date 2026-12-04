@@ -29,6 +29,7 @@
 |---|---|---|
 | `silence` | 肅靜提示中英頁 | — |
 | `divider` | 環節分隔頁 | `zh`、`en`、`extra`（可選，副題／詩名出處） |
+| `communion_call` | 聖餐啟應文：分隔頁＋固定 4 頁（上帝是靈／光／權能／愛，左對齊上下置中，唔加「這是主的話語」） | `zh`（可選，預設 `"聖餐啟應文"`）、`en`（可選）、`body_size`（可選，預設 `32`） |
 | `advent` | 將臨期／聖誕期啓應宣召＋燃點蠟燭頁（自動讀取 `references/seasonal-liturgy.json`） | `week`（`1`–`5`）或 `date`（如 `"2026-12-06"`）、`season`（可選，預設 `"advent_2026"`） |
 | `responsive` | 自訂特別節期啓應宣召／禮文頁 | `zh`、`en`、`pages`（每頁字串陣列）、`subtitle`（可選）、`header`（可選）、`body_size`（可選） |
 | `reading` | 經文段：分隔頁＋逐頁經文＋回應頁 | `zh`、`en`、`ref`、`segments`、`response` |
@@ -40,8 +41,9 @@
 | `offering_divider` | 什一奉獻分隔頁 | — |
 | `doxology` | 獻呈分隔頁＋獻禮文固定頁 | — |
 | `announcements` | 家事分享：分隔頁＋分頁 | `title_zh`、`title_en`、`items[]`（**只放粗體／標題標註事項**）、`body_size`（可選）；項目可寫 `{"n": 3, "text": "..."}` 保留程序表原文編號 |
+| `communion` | 聖餐禮文固定 33 頁（原封不動複製 `assets/communion_liturgy.pptx`，含白底十字架背景、中英雙語禮文、領餐路線圖，及第 31–33 頁主禮祝福與差遣） | `pptx_path`（可選，覆蓋預設模板路徑） |
 | `sending` | 差遣詩歌分隔頁 | `placeholder`（可選；若緊接 `hymn` 項目可設為 `null` 以隱藏「詩歌待補」字樣） |
-| `benediction` | 祝福分隔頁＋祝福啟應文 4 頁 | — |
+| `benediction` | 祝福分隔頁＋祝福啟應文 4 頁（聖餐主日若已有 `communion` 則**唔需要加**，生成器亦會自動跳過防重複） | `force`（可選，預設 `false`） |
 | `amen` | 阿們頌固定兩頁：標題頁＋四疊阿們樂譜頁（專用禱告手背景、內建樂譜圖） | `extra`（可選，覆蓋預設出處「《四疊阿們》　普天頌讚第675首」） |
 | `postlude` | 退殿奏樂分隔頁 | `extra`（可選，詩名出處） |
 | `cleanup` | 散場清潔提示中英頁（壓軸） | — |
@@ -78,7 +80,9 @@
 
 ## 程序次序（結尾段固定）
 
-差遣詩歌 → 祝福啟應文 → 阿們頌 → 退殿奏樂 → 清潔提示。spec 嘅 `items[]` 必須照實際崇拜次序排列。
+- **一般主日**：差遣詩歌 → 祝福啟應文（`benediction`）→ 阿們頌 → 退殿奏樂 → 清潔提示。
+- **聖餐主日**：聖餐禮文（`communion`，第 31–33 頁已含主禮祝福與差遣，**唔再重複加 `benediction`**）→ 阿們頌 → 退殿奏樂 → 清潔提示。
+- spec 嘅 `items[]` 必須照實際崇拜次序排列。
 
 ## 唔入 PPT 嘅內容
 
