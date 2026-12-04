@@ -38,9 +38,9 @@
 | `reading` | 經文段：分隔頁＋逐頁經文＋回應頁（跨多卷書時每轉書卷自動開新頁並換該卷頁首標題） | `zh`、`en`、`ref`（字串或字串陣列）、`segments`、`response` |
 | `hymn` | 詩歌標題頁＋歌詞頁（無歌詞時退回占位頁） | `title`、`source`（可選）、`slides`（或雙語分開 `slides_zh`＋`slides_en`）、`lyrics_status`（`verified`/`draft`/`need_fix`/`missing`）、`lyrics_url`、`lyrics_note`、`body_size`（可選）、`note`（無歌詞時自訂占位提示） |
 | `sermon` | 講道標題頁（講道圖文頁不屬骨架） | `title`、`speaker`、`interpreter`（可選，預設繼承 `meta.interpreter`） |
-| `creed` | 使徒信經 4 頁（內建固定禮文） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true` 出中英對照） |
+| `creed` | 使徒信經：分隔頁＋4 頁（內建固定禮文） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true` 出中英對照） |
 | `prayers` | 代禱：分隔頁＋每則一頁 | `title_zh`、`title_en`、`items[]`、`body_size`（可選） |
-| `lord_prayer` | 主禱文 3 頁（內建固定禮文） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true` 出中英對照） |
+| `lord_prayer` | 主禱文：分隔頁＋3 頁（內建固定禮文） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true` 出中英對照） |
 | `offering_divider` | 什一奉獻分隔頁 | — |
 | `doxology` | 獻呈分隔頁＋獻禮文固定頁 | — |
 | `announcements` | 家事分享：分隔頁＋分頁 | `title_zh`、`title_en`、`items[]`（**只放粗體／標題標註事項**）、`body_size`（可選）；項目可寫 `{"n": 3, "text": "..."}` 保留程序表原文編號 |

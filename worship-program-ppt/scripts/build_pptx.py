@@ -979,6 +979,7 @@ def build(prs, spec, bg_path):
                      align=PP_ALIGN.CENTER)
 
         elif t == "creed":
+            divider(prs, "使徒信經", "THE APOSTLES’ CREED", bg_path=bg_path)
             bilingual = it.get("bilingual", is_joint)
             liturgy_pages(
                 prs,
@@ -994,6 +995,7 @@ def build(prs, spec, bg_path):
                        body_size=it.get("body_size", 36), bg_path=bg_path)
 
         elif t == "lord_prayer":
+            divider(prs, "主禱文", "THE LORD’S PRAYER", bg_path=bg_path)
             bilingual = it.get("bilingual", is_joint)
             liturgy_pages(
                 prs,
