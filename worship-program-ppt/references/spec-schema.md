@@ -13,13 +13,16 @@
     "date": "日期時間，如「二零二六年十月二十五日　下午一時三十分」",
     "chairman": "主席（可省略）",
     "preacher": "講員（可省略）",
+    "interpreter": "翻譯（可省略，例如「梁健樂」，封面與講道頁自動顯示「粵語翻譯：梁健樂」）",
+    "interpreter_label": "翻譯標籤（可省略，預設「粵語翻譯」）",
+    "joint_service": false,
     "bulletin_file": "所用嘅 Bulletin 檔名（例如「29.11.2026 粵_主日崇拜程序表 v2.pdf」，自動寫入第 1 頁 Speaker Notes）"
   },
   "items": [ { "type": "..." } ]
 }
 ```
 
-封面只放主席、講員；讀經、領詩、司琴、招待等不上封面。`bulletin_file` 會寫入第 1 頁（封面）嘅 **Speaker Notes** 供校對核實版本。
+封面只放主席、講員（如有粵語翻譯一併加喺下面）；讀經、領詩、司琴、招待等不上封面。`joint_service: true` 時，使徒信經同主禱文會自動套用中英雙語版（亦可喺個別環節以 `"bilingual": true/false` 覆蓋）。`bulletin_file` 會寫入第 1 頁（封面）嘅 **Speaker Notes** 供校對核實版本。
 
 ## items 環節類型
 
@@ -28,16 +31,16 @@
 | type | 用途 | 欄位 |
 |---|---|---|
 | `silence` | 肅靜提示中英頁 | — |
-| `divider` | 環節分隔頁 | `zh`、`en`、`extra`（可選，副題／詩名出處） |
+| `divider` | 環節分隔頁 | `zh`、`en`、`extra`（可選，字串或字串陣列，副題／詩名出處／多段經文） |
 | `communion_call` | 聖餐啟應文：分隔頁＋固定 4 頁（上帝是靈／光／權能／愛，左對齊上下置中，唔加「這是主的話語」） | `zh`（可選，預設 `"聖餐啟應文"`）、`en`（可選）、`body_size`（可選，預設 `32`） |
 | `advent` | 將臨期／聖誕期啓應宣召＋燃點蠟燭頁（自動讀取 `references/seasonal-liturgy.json`） | `week`（`1`–`5`）或 `date`（如 `"2026-12-06"`）、`season`（可選，預設 `"advent_2026"`） |
 | `responsive` | 自訂特別節期啓應宣召／禮文頁 | `zh`、`en`、`pages`（每頁字串陣列）、`subtitle`（可選）、`header`（可選）、`body_size`（可選） |
-| `reading` | 經文段：分隔頁＋逐頁經文＋回應頁 | `zh`、`en`、`ref`、`segments`、`response` |
+| `reading` | 經文段：分隔頁＋逐頁經文＋回應頁（跨多卷書時每轉書卷自動開新頁並換該卷頁首標題） | `zh`、`en`、`ref`（字串或字串陣列）、`segments`、`response` |
 | `hymn` | 詩歌標題頁＋歌詞頁（無歌詞時退回占位頁） | `title`、`source`（可選）、`slides`（或雙語分開 `slides_zh`＋`slides_en`）、`lyrics_status`（`verified`/`draft`/`need_fix`/`missing`）、`lyrics_url`、`lyrics_note`、`body_size`（可選）、`note`（無歌詞時自訂占位提示） |
-| `sermon` | 講道標題頁（講道圖文頁不屬骨架） | `title`、`speaker` |
-| `creed` | 使徒信經 4 頁（內建固定禮文） | — |
+| `sermon` | 講道標題頁（講道圖文頁不屬骨架） | `title`、`speaker`、`interpreter`（可選，預設繼承 `meta.interpreter`） |
+| `creed` | 使徒信經 4 頁（內建固定禮文） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true` 出中英對照） |
 | `prayers` | 代禱：分隔頁＋每則一頁 | `title_zh`、`title_en`、`items[]`、`body_size`（可選） |
-| `lord_prayer` | 主禱文 3 頁（內建固定禮文） | — |
+| `lord_prayer` | 主禱文 3 頁（內建固定禮文） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true` 出中英對照） |
 | `offering_divider` | 什一奉獻分隔頁 | — |
 | `doxology` | 獻呈分隔頁＋獻禮文固定頁 | — |
 | `announcements` | 家事分享：分隔頁＋分頁 | `title_zh`、`title_en`、`items[]`（**只放粗體／標題標註事項**）、`body_size`（可選）；項目可寫 `{"n": 3, "text": "..."}` 保留程序表原文編號 |
@@ -58,15 +61,16 @@
 
 ### reading 欄位
 
-- `ref`：頁首經文標示，如 `何西阿書 6:1–6 & 10:12`。
-- `segments`：經文段列表，跨章／多段就拆成多個 segment：
+- `ref`：分隔頁經文標示，如 `"何西阿書 6:1–6 & 10:12"`；跨多卷書時可傳陣列（每卷一行），例如 `["創世記 16:6–13 及 21:13", "哥林多後書 11:32–33", "加拉太書 1:16–17"]`。
+- `segments`：經文段列表，跨章／跨書卷就拆成多個 segment：
   ```json
   "segments": [
-    {"book": "詩篇", "chapter": 90, "v0": 1, "v1": 6},
-    {"book": "詩篇", "chapter": 90, "v0": 13, "v1": 17}
+    {"book": "創世記", "chapter": 16, "v0": 6, "v1": 13},
+    {"book": "創世記", "chapter": 21, "v0": 13, "v1": 13},
+    {"book": "哥林多後書", "chapter": 11, "v0": 32, "v1": 33}
   ]
   ```
-  `book` 用繁體全名，對照表見 `scripts/rcuv_books.json`。
+  `book` 用繁體全名，對照表見 `scripts/rcuv_books.json`。跨多卷書時，生成器會按書卷自動開新頁，並將左上角頁首標題切換為該卷章節，最後統一出 1 頁回應頁。
 - `response`：`"word"`（這是主的話語）或 `"gospel"`（這是主的福音）；省略預設 `word`。
 
 ## 家事分頁規則（篩選＋配對邏輯）

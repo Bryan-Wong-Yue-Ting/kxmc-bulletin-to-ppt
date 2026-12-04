@@ -63,6 +63,63 @@ LORD_PRAYER = [
     ["因為國度、權柄、榮耀，全是祢的，直到永遠。", "阿們！"],
 ]
 
+CREED_BILINGUAL = [
+    [
+        ("我信上帝，全能的父，創造天地的主；", 32, False),
+        ("我信我主耶穌基督，上帝獨生的子；", 32, False),
+        (" ", 14, False),
+        ("I believe in God, the Father Almighty, Creator of heaven and earth.", 22, False),
+        ("I believe in Jesus Christ, His only Son, our Lord,", 22, False),
+    ],
+    [
+        ("因聖靈感孕，為童貞女馬利亞所生，", 32, False),
+        ("在本丟彼拉多手下受難，被釘於十字架，", 32, False),
+        (" ", 14, False),
+        ("who was conceived by the Holy Spirit, born of the Virgin Mary,", 22, False),
+        ("suffered under Pontius Pilate, was crucified,", 22, False),
+    ],
+    [
+        ("受死，埋葬；降在陰間；第三天從死人中復活；", 32, False),
+        ("升天，坐在全能父上帝的右邊；將來必從那裡降臨，審判活人死人。", 32, False),
+        (" ", 14, False),
+        ("died, and was buried; He descended to the dead. On the third day He rose again;", 22, False),
+        ("He ascended into heaven, is seated at the right hand of the Father,", 22, False),
+        ("and will come to judge the living and the dead.", 22, False),
+    ],
+    [
+        ("我信聖靈；我信聖而公之教會；我信聖徒相通；", 32, False),
+        ("我信罪得赦免；我信身體復活；我信永生。阿們。", 32, False),
+        (" ", 14, False),
+        ("I believe in the Holy Spirit, the holy catholic Church, the communion of saints,", 22, False),
+        ("the forgiveness of sins, the resurrection of the body, and the life everlasting. Amen.", 22, False),
+    ],
+]
+
+LORD_PRAYER_BILINGUAL = [
+    [
+        ("我們在天上的父，願人都尊祢的名為聖，願祢的國降臨，", 32, False),
+        ("願祢的旨意行在地上，如同行在天上。", 32, False),
+        (" ", 14, False),
+        ("Our Father in heaven, hallowed be Your name, Your kingdom come,", 22, False),
+        ("Your will be done, on earth as in heaven.", 22, False),
+    ],
+    [
+        ("我們日用的飲食，今日賜給我們。免我們的債，如同我們免了人的債，", 32, False),
+        ("不叫我們遇見試探，救我們脫離兇惡。", 32, False),
+        (" ", 14, False),
+        ("Give us today our daily bread.", 22, False),
+        ("Forgive us our sins as we forgive those who sin against us.", 22, False),
+        ("Lead us not into temptation but deliver us from evil.", 22, False),
+    ],
+    [
+        ("因為國度、權柄、榮耀，全是祢的，直到永遠。", 32, False),
+        ("阿們！", 32, False),
+        (" ", 14, False),
+        ("For the kingdom, the power, and the glory are Yours now and for ever.", 22, False),
+        ("Amen.", 22, False),
+    ],
+]
+
 DOXOLOGY = ["萬物都是從主而來", "我們把從主而來的獻給主", "阿們"]
 
 COMMUNION_CALL = [
@@ -223,7 +280,14 @@ def divider(prs, zh, en, extra=None, bg_path=None):
     s = blank(prs, bg_path)
     lines = [(zh, 56, True), (en, 28, False)]
     if extra:
-        lines.append((extra, 28, True))
+        if isinstance(extra, (list, tuple)):
+            for ln in extra:
+                if ln:
+                    lines.append((str(ln), 28, True))
+        else:
+            for ln in str(extra).splitlines():
+                if ln.strip():
+                    lines.append((ln.strip(), 28, True))
     add_text(s, lines, Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0), align=PP_ALIGN.CENTER)
     return s
 
@@ -245,12 +309,16 @@ def _is_mostly_ascii(lines):
 
 
 def _format_hymn_title_lines(title):
-    """若歌名同時包含中文與英文（如《期望已久主你來臨 Come, Thou Long-Expected Jesus》），
+    """若歌名同時包含中文與英文（如《期望已久主你來臨 Come, Thou Long-Expected Jesus》
+    或《諸天宣揚 / 諸天述說 All Heaven Declares》），
     拆成中文主標題（56pt）＋英文副標題（36pt），避免書名號「》」孤立換行。"""
     raw = title.strip()
     has_book = raw.startswith("《") and raw.endswith("》")
     inner = raw[1:-1].strip() if has_book else raw
-    m = re.match(r"^([^\x00-\x7F]+?)\s+([A-Za-z][A-Za-z0-9\s,'’\-–—!?().]+)$", inner)
+    m = re.match(
+        r"^([^\x00-\x7F][^\x00-\x7F\s/／·•\-–—]*?(?:\s*[/／]\s*[^\x00-\x7F][^\x00-\x7F\s/／·•\-–—]*?)*)\s+([A-Za-z][A-Za-z0-9\s,'’\-–—!?().]+)$",
+        inner,
+    )
     if m:
         zh = m.group(1).strip()
         en = m.group(2).strip()
@@ -497,41 +565,68 @@ def _layout_long_item(prefix_num, text, start_size=36, ladder=FIT_LADDER):
     return result
 
 
+def _format_book_group_ref(book, segs):
+    """將同一卷書嘅多個 segment 組成頁首經文標題（如「創世記 16:6–13 及 21:13」）。"""
+    parts = []
+    for seg in segs:
+        if seg.get("ref"):
+            return seg["ref"]
+        ch, v0, v1 = seg["chapter"], seg["v0"], seg["v1"]
+        parts.append(f"{ch}:{v0}" if v0 == v1 else f"{ch}:{v0}–{v1}")
+    return f"{book} " + " 及 ".join(parts)
+
+
 def reading_pages(prs, zh, en, ref_text, segments, response="word",
                   per_page=2, bg_path=None):
     divider(prs, zh, en, ref_text, bg_path)
-    verses = []
+
+    # 按書卷順序分組：同卷書連續段落歸同一組；轉書卷時自動開新頁並換頁首書卷標題
+    groups = []
     for seg in segments:
-        v = rb.fetch_passage(seg["book"], seg["chapter"], seg["v0"], seg["v1"])
-        for num, text in v.items():
-            verses.append((f"{seg['chapter']}:{num}", text))
+        if groups and groups[-1]["book"] == seg["book"]:
+            groups[-1]["segs"].append(seg)
+        else:
+            groups.append({"book": seg["book"], "segs": [seg]})
 
-    # 經文排版：預設每頁 per_page 節，每節之間隔一個空行；
-    # 若兩節加空行喺 36pt 會超出白色面板，自動拆成 1 節 1 頁。
-    i = 0
-    while i < len(verses):
-        chunk = verses[i:i + per_page]
-        if len(chunk) > 1:
-            test_lines = []
-            for j, (ref, txt) in enumerate(chunk):
+    single_book = len(groups) == 1
+    for grp in groups:
+        if single_book and isinstance(ref_text, str) and "\n" not in ref_text:
+            header_ref = ref_text
+        else:
+            header_ref = _format_book_group_ref(grp["book"], grp["segs"])
+
+        verses = []
+        for seg in grp["segs"]:
+            v = rb.fetch_passage(seg["book"], seg["chapter"], seg["v0"], seg["v1"])
+            for num, text in v.items():
+                verses.append((f"{seg['chapter']}:{num}", text))
+
+        # 經文排版：預設每頁 per_page 節，每節之間隔一個空行；
+        # 若兩節加空行喺 36pt 會超出白色面板，自動拆成 1 節 1 頁。
+        i = 0
+        while i < len(verses):
+            chunk = verses[i:i + per_page]
+            if len(chunk) > 1:
+                test_lines = []
+                for j, (ref, txt) in enumerate(chunk):
+                    if j > 0:
+                        test_lines.append(" ")
+                    test_lines.append(f"{ref}　{txt}")
+                if not _fits_box(test_lines, 36):
+                    chunk = [verses[i]]
+            i += len(chunk)
+
+            s = blank(prs, bg_path)
+            add_text(s, [(header_ref, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                     align=PP_ALIGN.LEFT)
+            display_lines = []
+            for j, (ref, text) in enumerate(chunk):
                 if j > 0:
-                    test_lines.append(" ")
-                test_lines.append(f"{ref}　{txt}")
-            if not _fits_box(test_lines, 36):
-                chunk = [verses[i]]
-        i += len(chunk)
-
-        s = blank(prs, bg_path)
-        add_text(s, [(ref_text, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
-                 align=PP_ALIGN.LEFT)
-        display_lines = []
-        for j, (ref, text) in enumerate(chunk):
-            if j > 0:
-                # 每一節之後隔一個空行
-                display_lines.append((" ", 36, False))
-            display_lines.append((f"{ref}　{text}", 36, False))
-        add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
-                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+                    # 每一節之後隔一個空行
+                    display_lines.append((" ", 36, False))
+                display_lines.append((f"{ref}　{text}", 36, False))
+            add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
+                     align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
 
     s = blank(prs, bg_path)
     a, b = RESPONSE.get(response, RESPONSE["word"])
@@ -546,7 +641,8 @@ def liturgy_pages(prs, title, pages, body_size=36, align=PP_ALIGN.LEFT,
         if title:
             add_text(s, [(title, 28, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
                      align=PP_ALIGN.LEFT)
-        add_text(s, [(b, body_size, False) for b in body], BOX_L, Cm(body_top),
+        formatted = [b if isinstance(b, tuple) else (b, body_size, False) for b in body]
+        add_text(s, formatted, BOX_L, Cm(body_top),
                  BOX_W, Cm(body_height), align=align,
                  anchor=MSO_ANCHOR.MIDDLE)
 
@@ -780,6 +876,7 @@ def communion_pages(prs, template_path=None):
 def build(prs, spec, bg_path):
     meta = spec.get("meta", {})
     has_communion = any(it.get("type") == "communion" for it in spec.get("items", []))
+    is_joint = bool(meta.get("joint_service", False))
 
     # 封面
     s = blank(prs, bg_path)
@@ -795,6 +892,9 @@ def build(prs, spec, bg_path):
     ] if x)
     if roles:
         cover.append((roles, 24, False))
+    if meta.get("interpreter"):
+        interp_label = meta.get("interpreter_label", "粵語翻譯")
+        cover.append((f"{interp_label}：{meta['interpreter']}", 22, False))
     add_text(s, cover, Cm(2), Cm(3.5), Cm(29.87), Cm(12), align=PP_ALIGN.CENTER)
     if meta.get("bulletin_file"):
         set_notes(s, f"Bulletin：{meta['bulletin_file']}")
@@ -865,22 +965,44 @@ def build(prs, spec, bg_path):
 
         elif t == "sermon":
             s = blank(prs, bg_path)
-            add_text(s, [
-                ("宣講主道", 56, True), ("SERMON", 28, False),
-                (it["title"], 40, True), (it.get("speaker", ""), 28, False),
-            ], Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0), align=PP_ALIGN.CENTER)
+            sermon_lines = [
+                ("宣講主道", 56, True),
+                ("SERMON", 28, False),
+                (it["title"], 40, True),
+                (it.get("speaker", ""), 28, False),
+            ]
+            interp = it.get("interpreter") or meta.get("interpreter")
+            if interp:
+                interp_label = it.get("interpreter_label") or meta.get("interpreter_label", "粵語翻譯")
+                sermon_lines.append((f"{interp_label}：{interp}", 24, False))
+            add_text(s, sermon_lines, Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0),
+                     align=PP_ALIGN.CENTER)
 
         elif t == "creed":
-            liturgy_pages(prs, "使徒信經 THE APOSTLES’ CREED", CREED,
-                          body_size=40, align=PP_ALIGN.CENTER, bg_path=bg_path)
+            bilingual = it.get("bilingual", is_joint)
+            liturgy_pages(
+                prs,
+                "使徒信經 THE APOSTLES’ CREED",
+                CREED_BILINGUAL if bilingual else CREED,
+                body_size=40,
+                align=PP_ALIGN.CENTER,
+                bg_path=bg_path,
+            )
 
         elif t == "prayers":
             item_pages(prs, it["title_zh"], it["title_en"], it["items"],
                        body_size=it.get("body_size", 36), bg_path=bg_path)
 
         elif t == "lord_prayer":
-            liturgy_pages(prs, "主禱文 THE LORD’S PRAYER", LORD_PRAYER,
-                          body_size=36, align=PP_ALIGN.CENTER, bg_path=bg_path)
+            bilingual = it.get("bilingual", is_joint)
+            liturgy_pages(
+                prs,
+                "主禱文 THE LORD’S PRAYER",
+                LORD_PRAYER_BILINGUAL if bilingual else LORD_PRAYER,
+                body_size=36,
+                align=PP_ALIGN.CENTER,
+                bg_path=bg_path,
+            )
 
         elif t == "offering_divider":
             divider(prs, "什一奉獻", "OFFERING", bg_path=bg_path)
