@@ -47,8 +47,8 @@ SEASONAL_LITURGY_PATH = os.path.join(HERE, "..", "references", "seasonal-liturgy
 NO_LEAD_PUNCT = "，。、；：！？）」』》〉】”’.,;:!?)]}—…"
 _RE_SPACE_BEFORE_PUNCT = re.compile(r"[ \t]+([" + re.escape("，。、；：！？）」』》〉】.,;:!?") + r"])")
 _RE_PROTECT_PUNCT = re.compile(r"(?<=[^\s\u2060])([" + re.escape(NO_LEAD_PUNCT) + r"])")
-_RE_RESPONSIVE_PREFIX = re.compile(
-    r"^(啟|啓|應|一齊|主席|會眾|Leader|People)([：:])(.*)$"
+_RE_CONGREGATION_PREFIX = re.compile(
+    r"^(應|會眾|一齊|People)([：:])"
 )
 
 # ── 固定禮文（照手做版本原文；變動時以 references/liturgy.md 為準）─────────────
@@ -315,22 +315,12 @@ def add_text(slide, lines, left, top, width, height, align=PP_ALIGN.CENTER,
             pPr.set("marL", str(hang_emu))
             pPr.set("indent", str(-hang_emu))
 
-        m_resp = (_RE_RESPONSIVE_PREFIX.match(text)
-                  if (bold_responsive and not bold) else None)
-        if m_resp:
-            prefix = _protect_no_leading_punct(m_resp.group(1) + m_resp.group(2))
-            rest = _protect_no_leading_punct(m_resp.group(3))
-            r1 = p.add_run()
-            r1.text = prefix
-            set_run(r1, size, True)
-            if rest:
-                r2 = p.add_run()
-                r2.text = rest
-                set_run(r2, size, False)
-        else:
-            run = p.add_run()
-            run.text = _protect_no_leading_punct(text)
-            set_run(run, size, bold)
+        is_cong = bool(
+            bold_responsive and not bold and _RE_CONGREGATION_PREFIX.match(text)
+        )
+        run = p.add_run()
+        run.text = _protect_no_leading_punct(text)
+        set_run(run, size, bold or is_cong)
     return tb
 
 
