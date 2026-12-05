@@ -37,12 +37,12 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
 3. **填寫 spec JSON**：照 `references/spec-schema.md` 結構把內容寫成一份 program JSON。範例：`references/example-program.json`。
    - 經文 `segments` 用繁體書卷全名；跨章／多段拆多個 segment。
    - 家事照程序表原序列出（只放粗體／【】事項，用 `n` 保留原文編號），短項配對、超長縮字／拆頁由生成器處理，唔好預先自行夾頁。
-4. **執行生成器**：
+4. **執行生成器（含自動出稿檢查）**：
    ```bash
    python3 scripts/build_pptx.py --spec program.json --out "輸出.pptx"
    ```
-   選用自訂背景：`--bg <圖片路徑>`（預設 `assets/bg_sunrise.png`）。
-5. **核對輸出**：檢查頁數、第 1 頁 Speaker Notes 有寫 Bulletin 檔名、經文節數與空行、每首歌嘅歌詞狀態（`verified` / `draft` / `missing`）同 Speaker Notes URL、雙語歌次序（先全中後全英）、結尾次序（一般主日：差遣 → 祝福 → 阿們頌 → 奏樂 → 清潔；聖餐主日：聖餐禮文 33 頁 → 阿們頌 → 奏樂 → 清潔）、家事配對有冇跨項。
+   選用自訂背景：`--bg <圖片路徑>`（預設 `assets/bg_sunrise.png`）。生成完會自動執行 `verify_pptx` 檢查全份（含匯入模板頁）嘅文字顏色（`#002060`）、字體（`Microsoft JhengHei`）、英文直引號（`'`）、右上角 logo 及頁首位置一致性；亦可單獨執行 `python3 scripts/build_pptx.py --verify "輸出.pptx"`。
+5. **核對輸出**：確認 `[verify] PASS`，再檢查頁數、第 1 頁 Speaker Notes 有寫 Bulletin 檔名、經文節數與空行、每首歌嘅歌詞狀態（`verified` / `draft` / `missing`）同 Speaker Notes URL、雙語歌次序（先全中後全英）、結尾次序（一般主日：差遣 → 祝福 → 阿們頌 → 奏樂 → 清潔；聖餐主日：聖餐禮文 33 頁 → 阿們頌 → 奏樂 → 清潔）、家事配對有冇跨項。
 6. **交待校對**：
    - 列出今週所用 Bulletin 檔名及每首歌狀態（`verified_`、`draft_`、`missing`）。
    - 校對完喺 Google Drive 將 `03 Lyrics Library` 內正確歌詞檔名前綴改為 `verified_`，有錯改為 `need_fix_` 並加備註。
@@ -64,11 +64,11 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
 - 詩歌歌詞先查 `03 Lyrics Library`（`verified_` → `draft_` → `need_fix_`），跟原詩集／官方歌詞原文（唔強行改「祢／你」），唔好憑記憶亂作；版權／詩集出處保留唔好刪；校對狀態同來源 URL 寫入詩歌標題頁 **Speaker Notes**，唔污染投影畫面。
 - 雙語詩歌標題拆兩行（中文 56 pt＋英文 36 pt），歌詞固定**先全部中文頁，再全部英文頁**。
 - 始禮詩、敬拜與讚美、奉獻詩歌、差遣詩歌配歌詞；序樂與退殿奏樂只出分隔頁。
-- 聖餐主日：`communion_call` 出分隔頁＋4 頁固定聖餐啟應文（唔加「這是主的話語」）；`communion` 原封不動插入 `assets/communion_liturgy.pptx`（33 頁，同步自 Google Drive `02 Template/聖餐禮文.pptx`），因為第 31–33 頁已含主禮祝福與差遣，後面唔再重複加 `benediction`，直接駁 `amen`。
-- 什一奉獻：`offering_divider` 出「什一奉獻 / OFFERING」標題頁後，緊接自動插入 1 頁銀行戶口資料頁（`assets/offering_bank_detail.pptx`，同步自 Google Drive `02 Template/什一奉獻bank detail.pptx`）。
-- 聯合崇拜（`meta.joint_service: true`）：聖餐禮文、**宣讀主道**、**福音經課**、**使徒信經**、**主禱文**全出中英雙語（宣讀主道、福音經課、使徒信經、主禱文均採**左中右英**雙欄對照；雙語使徒信經及主禱文之中英文內文一律**粗體**；英文聖經固定用 **NIV**）；詩歌歌詞繼續用中文；如程序表列明「粵語翻譯」，封面與宣講主道標題頁一併顯示（`meta.interpreter`）；「宣讀主道」跨多卷書時每轉書卷自動開新頁並切換左上角書卷標題。
+- 聖餐主日：`communion_call` 出分隔頁＋4 頁固定聖餐啟應文（唔加「這是主的話語」）；`communion` 插入 `assets/communion_liturgy.pptx`（33 頁，同步自 Google Drive `02 Template/Layout Guide/聯合崇拜_template.pptx`，依 Layout Guide 第 23–26 條統一頁首位置、中英對齊懸掛縮排、中文 36 pt／英文 28 pt、50% 透明背景、深藍 `#002060` 與英文直引號），因為第 31–33 頁已含主禮祝福與差遣，後面唔再重複加 `benediction`，直接駁 `amen`。
+- 什一奉獻：`offering_divider` 出「什一奉獻 / OFFERING」標題頁後，緊接自動插入 1 頁銀行戶口資料頁（`assets/offering_bank_detail.pptx`，同步自 Google Drive `02 Template/Layout Guide/聯合崇拜_template.pptx`）。
+- 聯合崇拜（`meta.joint_service: true`）：排版位置、大小與字號以 `02 Template/Layout Guide/聯合崇拜_template.pptx` 為標準；聖餐禮文、**宣讀主道**、**福音經課**、**使徒信經**、**主禱文**全出中英雙語（宣讀主道、福音經課、使徒信經、主禱文均採**左中右英**雙欄對照；雙語使徒信經及主禱文之中英文內文一律**粗體**；英文聖經固定用 **NIV**）；詩歌歌詞繼續用中文；如程序表列明「粵語翻譯」，封面與宣講主道標題頁一併顯示（`meta.interpreter`）；「宣讀主道」跨多卷書時每轉書卷自動開新頁並切換左上角書卷標題（同一經課內頁首字號保持一致）。
 - **中英經文逐節對齊**（所有雙語經文頁強制套用）：保留左中右英雙欄版面，**每一節嘅中英文首行喺同一高度開始**（以透明無邊框三欄表格逐節分列實現）；兩邊各自自然換行，較短嗰邊下方留白；下一節嘅中英文等上一節較長嗰邊完結後，再喺同一高度開始。對齊單位係**每一節**，唔係每一行。
-- 排版細節與字體統一：全份 PPT（含匯入模板）統一採用 Windows 內建繁體字體 **`Microsoft JhengHei`（微軟正黑體）**（避免教會電腦缺字體）；每頁右上角統一加上教會 Logo（`assets/church_logo.png`，`1.69 × 1.69 cm`，`x = 30.73 cm, y = 0.40 cm`）；所有段落開啟東亞避頭點（`eaLnBrk=1`、`hangingPunct=1`＋行首禁忌標點保護），確保每行首字唔會出現標點符號；凡有啟應環節（將臨期啟應宣召、讀經回應、聖餐啟應文、祝福啟應文等），會眾讀嘅部分（「**應：**」「**會眾：**」「**一齊：**」「**People:**」）**整段粗體**，主禮／啟部分（「啓：」「啟：」「主席：」「Leader:」）用一般字重；所有以「啓：」「啟：」「應：」「一齊：」或數字編號（「1.」「10.」）開頭嘅左對齊段落統一套用**懸掛縮排**，同一點內換行用 `Shift+Enter` 軟換行（`<a:br/>`）；代禱內容**水平置中**（靠頂，不垂直置中）。
+- 排版細節與字體統一（Layout Guide 第 1–26 條）：全份 PPT（含匯入模板與表格）統一採用 Windows 內建繁體字體 **`Microsoft JhengHei`（微軟正黑體）** 及**深藍 `#002060` 字色**（禁止出現黑色或其他顏色）；所有頁首（headline）位置、大小、字號與字重固定不跳動；英文一律使用**直引號 `'`（不用彎引號 `’ ‘`）**；每頁右上角統一加上教會 Logo（`assets/church_logo.png`，`1.69 × 1.69 cm`，`x = 30.73 cm, y = 0.40 cm`）；所有段落開啟東亞避頭點（`eaLnBrk=1`、`hangingPunct=1`＋行首禁忌標點保護），確保每行首字唔會出現標點符號；凡有啟應環節（將臨期啟應宣召、讀經回應、聖餐啟應文、祝福啟應文等），會眾讀嘅部分（「**應：**」「**會眾：**」「**一齊：**」「**People:**」「**Congregation:**」）**整段粗體**，主禮／啟部分（「啓：」「啟：」「主席：」「Leader:」「Minister:」）用一般字重；所有以「啓：」「啟：」「應：」「一齊：」或數字編號（「1.」「10.」）開頭嘅左對齊段落統一套用**懸掛縮排**，同一點內換行用 `Shift+Enter` 軟換行（`<a:br/>`）；代禱內容**水平置中**（靠頂，不垂直置中）。
 - 阿們頌固定兩頁：標題頁（56 pt）＋四疊阿們樂譜頁（白框闊 27 cm、36 pt 單行標題），用專用禱告手背景同內建樂譜圖，唔套用通用日出背景。
 - 封面只放主席、講員（如有粵語翻譯一併顯示），唔加讀經／領詩／司琴／招待；封面 Speaker Notes 寫明所用 Bulletin 檔名。
 - 家事：**只有粗體／標題標註（如【】開頭）嘅事項先入 PPT**；普通字體通告保留喺 PDF，唔好照單全收。≤20 字短項先可同**相鄰同短項**合頁，按序列就近配對（1+2、3+4…），禁止跨項夾；超長項先按 36→32→30→28→26 pt 微調，仍超出則自動按段／句拆頁加 `（1/N）`。

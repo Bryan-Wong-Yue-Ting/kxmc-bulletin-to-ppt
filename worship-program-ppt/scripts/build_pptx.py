@@ -251,15 +251,27 @@ SHORT_LIMIT = 20  # 字數 ≤ 20 視為短項，可與相鄰同短項合頁
 
 
 # ── 基礎繪圖 helpers ─────────────────────────────────────────────────────────
+_RE_EN_APOS = re.compile(r"(?<=[A-Za-z0-9])\u2060?[’‘]|[’‘](?=\u2060?[A-Za-z0-9])")
+
+
+def _normalize_english_quotes(text):
+    """Layout Guide 第 26 條：英文一律使用直引號 '，避免 Microsoft JhengHei 將彎引號 ’ ‘ 顯示成全形空位。"""
+    if not text:
+        return text
+    return _RE_EN_APOS.sub("'", text)
+
+
 def _protect_no_leading_punct(text):
     """防止標點符號跌落下一行行首：
-    1) 移除標點前多餘空白；
-    2) 在行首禁忌標點前插入零寬不換行連接符 U+2060（Word Joiner），
+    1) 將英文彎引號 ’ ‘ 轉為直引號 '（Layout Guide 第 26 條）；
+    2) 移除標點前多餘空白；
+    3) 在行首禁忌標點前插入零寬不換行連接符 U+2060（Word Joiner），
        確保 PowerPoint 同 Google Slides 預覽都唔會喺標點前斷行。
     """
     if not text or not text.strip():
         return text
-    cleaned = _RE_SPACE_BEFORE_PUNCT.sub(r"\1", text)
+    normalized = _normalize_english_quotes(text)
+    cleaned = _RE_SPACE_BEFORE_PUNCT.sub(r"\1", normalized)
     return _RE_PROTECT_PUNCT.sub("\u2060\\1", cleaned)
 
 
@@ -285,6 +297,22 @@ def set_run(run, size, bold=False, color=NAVY):
         if el is None:
             el = etree.SubElement(rPr, qn(tag))
         el.set("typeface", FONT)
+
+
+# 固定頁首（headline）位置與尺寸（Layout Guide 第 23 條：轉 slide 不跳動，寬度 28.5 cm 避開右上角 logo）
+HEADER_L = Cm(1.71)
+HEADER_T = Cm(0.55)
+HEADER_W = Cm(28.5)
+HEADER_H = Cm(1.7)
+
+
+def add_header(slide, text, size=28):
+    """統一新增頁首文字框，確保位置、尺寸、字重及深藍 #002060 顏色完全一致。"""
+    return add_text(
+        slide, [(text, size, True)],
+        HEADER_L, HEADER_T, HEADER_W, HEADER_H,
+        align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+    )
 
 
 def add_text(slide, lines, left, top, width, height, align=PP_ALIGN.CENTER,
@@ -519,8 +547,7 @@ def hymn_pages(prs, title, source=None, note=None, slides=None,
         if not page_lines:
             continue
         ps = blank(prs, bg_path)
-        add_text(ps, [(title, hdr_size, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                 align=PP_ALIGN.LEFT)
+        add_header(ps, title, size=hdr_size)
         if body_size is not None:
             sz = body_size
         elif _is_mostly_ascii(page_lines):
@@ -805,10 +832,13 @@ def _add_bilingual_verse_table(slide, chunk, zh_pt, en_pt):
         _fill_cell_text(c_en, f"{ref} {t_en}", en_pt)
 
 
-def _render_bilingual_reading_group(prs, header_ref, verses, per_page, bg_path):
+def _render_bilingual_reading_group(prs, header_ref, verses, per_page, bg_path,
+                                    hdr_sz=None):
     # 左中右英逐節對齊排版：左欄中文 26pt、右欄英文 20pt，每頁最多 per_page 節；
     # 若兩節估算高度總和超出白色面板高度，自動拆成 1 節 1 頁。
     zh_pt, en_pt = 26, 20
+    if hdr_sz is None:
+        hdr_sz = 26 if len(header_ref) > 30 else 30
     i = 0
     while i < len(verses):
         chunk = verses[i:i + per_page]
@@ -825,14 +855,13 @@ def _render_bilingual_reading_group(prs, header_ref, verses, per_page, bg_path):
         i += len(chunk)
 
         s = blank(prs, bg_path)
-        hdr_sz = 26 if len(header_ref) > 30 else 30
-        add_text(s, [(header_ref, hdr_sz, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                 align=PP_ALIGN.LEFT)
+        add_header(s, header_ref, size=hdr_sz)
         _add_bilingual_divider_line(s)
         _add_bilingual_verse_table(s, chunk, zh_pt, en_pt)
 
 
-def _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path):
+def _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path,
+                               hdr_sz=30):
     # 單語中文經文排版：預設每頁 per_page 節，每節之間隔一個空行；
     # 若兩節加空行喺 36pt 會超出白色面板，自動拆成 1 節 1 頁。
     i = 0
@@ -849,8 +878,7 @@ def _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path):
         i += len(chunk)
 
         s = blank(prs, bg_path)
-        add_text(s, [(header_ref, 30, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                 align=PP_ALIGN.LEFT)
+        add_header(s, header_ref, size=hdr_sz)
         display_lines = []
         for j, (ref, text, _) in enumerate(chunk):
             if j > 0:
@@ -879,14 +907,20 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
     divider(prs, zh, en, div_extra, bg_path)
 
     single_book = len(groups) == 1
+    group_headers = []
     for grp in groups:
         if not bilingual and single_book and isinstance(ref_text, str) and "\n" not in ref_text:
-            header_ref = ref_text
+            group_headers.append(ref_text)
         else:
-            header_ref = _format_book_group_ref(
+            group_headers.append(_format_book_group_ref(
                 grp["book"], grp["segs"], bilingual=bilingual
-            )
+            ))
+    # 同一經課內各書卷頁首字號完全一致（Layout Guide 第 23 條）
+    reading_hdr_sz = (
+        26 if (bilingual and any(len(h) > 30 for h in group_headers)) else 30
+    )
 
+    for grp, header_ref in zip(groups, group_headers):
         verses = []
         for seg in grp["segs"]:
             v_zh = rb.fetch_passage(seg["book"], seg["chapter"], seg["v0"], seg["v1"])
@@ -901,9 +935,13 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
                 verses.append((f"{seg['chapter']}:{num}", text_zh, v_en.get(num, "")))
 
         if bilingual:
-            _render_bilingual_reading_group(prs, header_ref, verses, per_page, bg_path)
+            _render_bilingual_reading_group(
+                prs, header_ref, verses, per_page, bg_path, hdr_sz=reading_hdr_sz
+            )
         else:
-            _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path)
+            _render_mono_reading_group(
+                prs, header_ref, verses, per_page, bg_path, hdr_sz=reading_hdr_sz
+            )
 
     s = blank(prs, bg_path)
     a, b = RESPONSE.get(response, RESPONSE["word"])
@@ -927,8 +965,7 @@ def liturgy_pages(prs, title, pages, body_size=36, align=PP_ALIGN.LEFT,
     for body in pages:
         s = blank(prs, bg_path)
         if title:
-            add_text(s, [(title, 28, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                     align=PP_ALIGN.LEFT)
+            add_header(s, title, size=28)
         formatted = [b if isinstance(b, tuple) else (b, body_size, False) for b in body]
         add_text(s, formatted, BOX_L, Cm(body_top),
                  BOX_W, Cm(body_height), align=align,
@@ -941,8 +978,7 @@ def bilingual_liturgy_pages(prs, title, pages, zh_size=30, en_size=22,
     for zh_lines, en_lines in pages:
         s = blank(prs, bg_path)
         if title:
-            add_text(s, [(title, 28, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                     align=PP_ALIGN.LEFT)
+            add_header(s, title, size=28)
         # 左欄：中文
         add_text(
             s,
@@ -976,8 +1012,7 @@ def item_pages(prs, title_zh, title_en, items, body_size=36, bg_path=None):
     for idx, item in enumerate(items, 1):
         for page_sz, page_paras in _layout_long_item(idx, item, start_size=body_size):
             s = blank(prs, bg_path)
-            add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                     align=PP_ALIGN.LEFT)
+            add_header(s, title_zh, size=36)
             add_text(s, [(p, page_sz, False) for p in page_paras],
                      BOX_L, BOX_T, BOX_W, BOX_H, align=PP_ALIGN.CENTER,
                      anchor=MSO_ANCHOR.TOP)
@@ -1018,15 +1053,13 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
             num = n if n is not None else seq
             for page_sz, page_paras in _layout_long_item(num, text, start_size=body_size):
                 s = blank(prs, bg_path)
-                add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                         align=PP_ALIGN.LEFT)
+                add_header(s, title_zh, size=36)
                 add_text(s, [("\n".join(page_paras), page_sz, False)],
                          BOX_L, BOX_T, BOX_W, BOX_H,
                          align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
         else:
             s = blank(prs, bg_path)
-            add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                     align=PP_ALIGN.LEFT)
+            add_header(s, title_zh, size=36)
             lines = []
             for n, text in group:
                 label = f"{n}. {text}" if n is not None else f"{seq}. {text}"
@@ -1044,8 +1077,7 @@ def responsive_pages(prs, title_zh, title_en, pages, subtitle=None,
         page_lines = ([page] if isinstance(page, str) else list(page))
         sz = _pick_font_size(page_lines, start_size=body_size) or FIT_LADDER[-1]
         s = blank(prs, bg_path)
-        add_text(s, [(hdr, 28, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                 align=PP_ALIGN.LEFT)
+        add_header(s, hdr, size=28)
         add_text(s, [(ln, sz, False) for ln in page_lines],
                  BOX_L, BOX_T, BOX_W, BOX_H,
                  align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
@@ -1089,8 +1121,7 @@ def communion_call_pages(prs, zh="聖餐啟應文", en="COMMUNION CALL TO WORSHI
     divider(prs, zh, en, bg_path=bg_path)
     for page in COMMUNION_CALL:
         s = blank(prs, bg_path)
-        add_text(s, [(zh, 30, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
-                 align=PP_ALIGN.LEFT)
+        add_header(s, zh, size=30)
         display_lines = [
             ((" ", 16, False) if ln == "" else (ln, body_size, False))
             for ln in page
@@ -1122,8 +1153,35 @@ def _remap_rids(elem, src_part, dest_part):
                 node.attrib[attr] = new_rid
 
 
+def _is_logo_picture_el(el):
+    """判斷某個 shape XML 係咪位於右上角 (30.73, 0.40, 1.69×1.69 cm) 嘅教會 logo 圖片。"""
+    if el.tag != qn("p:pic"):
+        return False
+    xfrm = el.find(f".//{qn('a:xfrm')}")
+    if xfrm is None:
+        return False
+    off = xfrm.find(qn("a:off"))
+    ext = xfrm.find(qn("a:ext"))
+    if off is None or ext is None:
+        return False
+    try:
+        x_cm = int(off.get("x", "0")) / 360000.0
+        y_cm = int(off.get("y", "0")) / 360000.0
+        w_cm = int(ext.get("cx", "0")) / 360000.0
+        h_cm = int(ext.get("cy", "0")) / 360000.0
+    except ValueError:
+        return False
+    return (
+        abs(x_cm - 30.73) < 0.35
+        and abs(y_cm - 0.40) < 0.35
+        and abs(w_cm - 1.69) < 0.35
+        and abs(h_cm - 1.69) < 0.35
+    )
+
+
 def _resolve_placeholder_runs(sp_el):
-    """移除 <p:ph> 並統一複製模板文字嘅字體為 Microsoft YaHei、保留標題置中與開啟避頭點。"""
+    """移除 <p:ph> 並統一複製模板文字嘅字體為 Microsoft JhengHei、顏色統一深藍 #002060
+    （Layout Guide 第 1、24 條，不讀項目符號 a:buClr 避免誤變黑字）、保留標題置中與開啟避頭點。"""
     ph_type = None
     nvPr = sp_el.find(f".//{qn('p:nvPr')}")
     if nvPr is not None:
@@ -1144,17 +1202,10 @@ def _resolve_placeholder_runs(sp_el):
             pPr.set("algn", "ctr")
 
         def_rPr = pPr.find(qn("a:defRPr"))
+        # Layout Guide 第 24 條：一律以深藍 #002060 為預設字色，絕不讀取項目符號 a:buClr
         fallback_hex = "002060"
         def_sz = def_rPr.get("sz") if def_rPr is not None else None
         def_b = def_rPr.get("b") if def_rPr is not None else None
-        if def_rPr is not None:
-            def_srgb = def_rPr.find(f"{qn('a:solidFill')}/{qn('a:srgbClr')}")
-            if def_srgb is not None and def_srgb.get("val"):
-                fallback_hex = def_srgb.get("val")
-        else:
-            bu_srgb = pPr.find(f"{qn('a:buClr')}/{qn('a:srgbClr')}")
-            if bu_srgb is not None and bu_srgb.get("val"):
-                fallback_hex = bu_srgb.get("val")
 
         for r in p.findall(qn("a:r")):
             t_el = r.find(qn("a:t"))
@@ -1169,12 +1220,15 @@ def _resolve_placeholder_runs(sp_el):
                     rPr.set("sz", def_sz)
                 if rPr.get("b") is None:
                     rPr.set("b", def_b if def_b is not None else "1")
-                if rPr.find(qn("a:solidFill")) is None:
-                    sf = etree.Element(qn("a:solidFill"))
-                    clr = etree.SubElement(sf, qn("a:srgbClr"))
-                    clr.set("val", fallback_hex)
-                    rPr.insert(0, sf)
-            # 統一字體為 Windows 內建 Microsoft YaHei，避免教會電腦缺字體
+            # 強制統一文字顏色為深藍 #002060（移除缺色、黑字 #000000 或舊藍 #000066）
+            existing_sf = rPr.find(qn("a:solidFill"))
+            if existing_sf is not None:
+                rPr.remove(existing_sf)
+            sf = etree.Element(qn("a:solidFill"))
+            clr = etree.SubElement(sf, qn("a:srgbClr"))
+            clr.set("val", fallback_hex)
+            rPr.insert(0, sf)
+            # 統一字體為 Windows 內建 Microsoft JhengHei，避免教會電腦缺字體
             for tag in ("a:latin", "a:ea", "a:cs"):
                 f_el = rPr.find(qn(tag))
                 if f_el is None:
@@ -1183,7 +1237,7 @@ def _resolve_placeholder_runs(sp_el):
 
 
 def clone_slides_from_pptx(prs, template_path):
-    """原封不動複製指定 .pptx 模板內全部投影片（保留背景、表格、圖片，並統一字體與避頭點）。"""
+    """原封不動複製指定 .pptx 模板內全部投影片（保留背景、表格、圖片，並統一字體、深藍字色與避頭點）。"""
     src_path = os.path.abspath(template_path)
     if not os.path.exists(src_path):
         raise FileNotFoundError(f"找不到模板檔案：{src_path}")
@@ -1213,6 +1267,9 @@ def clone_slides_from_pptx(prs, template_path):
         for child in src_slide.shapes._spTree:
             if child.tag in (qn("p:nvGrpSpPr"), qn("p:grpSpPr")):
                 continue
+            # 跳過模板內既有嘅右上角 logo，避免尾段統一加 logo 時重疊
+            if _is_logo_picture_el(child):
+                continue
             new_el = copy.deepcopy(child)
             _resolve_placeholder_runs(new_el)
             _remap_rids(new_el, src_slide.part, dest_slide.part)
@@ -1223,8 +1280,9 @@ def clone_slides_from_pptx(prs, template_path):
 
 
 def communion_pages(prs, template_path=None):
-    """原封不動複製 assets/communion_liturgy.pptx（33 頁聖餐禮文：白底十字架荊棘冠冕背景、
-    中英雙語禮文、第 28 頁領餐路線圖，以及第 31–33 頁主禮祝福與差遣）。"""
+    """複製 assets/communion_liturgy.pptx（33 頁聖餐禮文，同步自 聯合崇拜_template.pptx：
+    白底十字架荊棘冠冕 50% 背景、中英對齊懸掛縮排雙語禮文、第 28 頁領餐路線圖，
+    以及第 31–33 頁主禮祝福與差遣）。"""
     clone_slides_from_pptx(prs, template_path or COMMUNION_PPTX)
 
 
@@ -1344,12 +1402,12 @@ def build(prs, spec, bg_path):
                      align=PP_ALIGN.CENTER)
 
         elif t == "creed":
-            divider(prs, "使徒信經", "THE APOSTLES’ CREED", bg_path=bg_path)
+            divider(prs, "使徒信經", "THE APOSTLES' CREED", bg_path=bg_path)
             bilingual = it.get("bilingual", is_joint)
             if bilingual:
                 bilingual_liturgy_pages(
                     prs,
-                    "使徒信經 THE APOSTLES’ CREED",
+                    "使徒信經 THE APOSTLES' CREED",
                     CREED_BILINGUAL,
                     zh_size=30,
                     en_size=22,
@@ -1358,7 +1416,7 @@ def build(prs, spec, bg_path):
             else:
                 liturgy_pages(
                     prs,
-                    "使徒信經 THE APOSTLES’ CREED",
+                    "使徒信經 THE APOSTLES' CREED",
                     CREED,
                     body_size=40,
                     align=PP_ALIGN.CENTER,
@@ -1370,12 +1428,12 @@ def build(prs, spec, bg_path):
                        body_size=it.get("body_size", 36), bg_path=bg_path)
 
         elif t == "lord_prayer":
-            divider(prs, "主禱文", "THE LORD’S PRAYER", bg_path=bg_path)
+            divider(prs, "主禱文", "THE LORD'S PRAYER", bg_path=bg_path)
             bilingual = it.get("bilingual", is_joint)
             if bilingual:
                 bilingual_liturgy_pages(
                     prs,
-                    "主禱文 THE LORD’S PRAYER",
+                    "主禱文 THE LORD'S PRAYER",
                     LORD_PRAYER_BILINGUAL,
                     zh_size=30,
                     en_size=24,
@@ -1384,7 +1442,7 @@ def build(prs, spec, bg_path):
             else:
                 liturgy_pages(
                     prs,
-                    "主禱文 THE LORD’S PRAYER",
+                    "主禱文 THE LORD'S PRAYER",
                     LORD_PRAYER,
                     body_size=36,
                     align=PP_ALIGN.CENTER,
@@ -1400,7 +1458,7 @@ def build(prs, spec, bg_path):
 
         elif t == "doxology":
             divider(prs, "獻呈", "DOXOLOGY", bg_path=bg_path)
-            liturgy_pages(prs, "《獻禮文》　普天頌讚第644首", [DOXOLOGY],
+            liturgy_pages(prs, "《獻禮文》　普天頌讚第 644 首", [DOXOLOGY],
                            body_size=40, align=PP_ALIGN.CENTER, bg_path=bg_path)
 
         elif t == "announcements":
@@ -1477,12 +1535,121 @@ def _ensure_notes_master_id_lst(prs):
         pres_el.insert(0, nm_lst)
 
 
+def verify_pptx(prs, check_logo=True):
+    """出稿後自動檢查（Layout Guide 第 1、10、22、23、24、26 條）：
+    - 文字顏色：全份（含表格與匯入模板頁）一律深藍 #002060，無黑色或其他顏色
+    - 字體：全份統一 Microsoft JhengHei
+    - 英文引號：不使用彎引號 ’ ‘（須為直引號 '）
+    - 教會 logo：每頁右上角 (30.73, 0.40, 1.69 × 1.69 cm) 恰有 1 個
+    - 頁首位置固定：相同頁首文字在各頁嘅位置、大小、字號與字重完全一致
+    """
+    issues = []
+    header_geom = {}  # headline_text -> (slide_idx, (l, t, w, h, pt, bold))
+
+    for idx, slide in enumerate(prs.slides, 1):
+        logo_count = 0
+        for sh in slide.shapes:
+            if _is_logo_picture_el(sh._element):
+                logo_count += 1
+
+            # 檢查頁首框一致性（y < 2.2 cm 且非滿版／非樂譜標題）
+            if sh.has_text_frame and sh.top is not None and sh.top.cm < 2.2:
+                htxt = sh.text_frame.text.strip()
+                if htxt:
+                    p0 = sh.text_frame.paragraphs[0]
+                    pt = bold = None
+                    for r in p0.runs:
+                        if r.text.strip():
+                            pt = round(r.font.size.pt, 1) if r.font.size else None
+                            bold = bool(r.font.bold)
+                            break
+                    geom = (
+                        round(sh.left.cm, 2),
+                        round(sh.top.cm, 2),
+                        round(sh.width.cm, 2),
+                        round(sh.height.cm, 2),
+                        pt,
+                        bold,
+                    )
+                    if htxt in header_geom:
+                        ref_idx, ref_geom = header_geom[htxt]
+                        if geom != ref_geom:
+                            issues.append(
+                                f"Slide {idx}: 頁首位置／字號與 Slide {ref_idx} 不一致 "
+                                f"({geom} vs {ref_geom}) [{htxt[:24]}]"
+                            )
+                    else:
+                        header_geom[htxt] = (idx, geom)
+
+            tfs = []
+            if sh.has_text_frame:
+                tfs.append(sh.text_frame)
+            elif sh.has_table:
+                for row in sh.table.rows:
+                    for cell in row.cells:
+                        tfs.append(cell.text_frame)
+            for tf in tfs:
+                for p in tf.paragraphs:
+                    for r in p.runs:
+                        if not r.text or not r.text.strip():
+                            continue
+                        # 檢查字色（#002060）
+                        clr_hex = None
+                        try:
+                            if r.font.color and r.font.color.type is not None:
+                                clr_hex = str(r.font.color.rgb).upper()
+                        except Exception:
+                            clr_hex = None
+                        if clr_hex != "002060":
+                            issues.append(
+                                f"Slide {idx}: 文字顏色非 #002060（實為 {clr_hex}）[{r.text.strip()[:24]}]"
+                            )
+                        # 檢查字體
+                        rPr = r._r.find(qn("a:rPr"))
+                        ea_el = rPr.find(qn("a:ea")) if rPr is not None else None
+                        lat_el = rPr.find(qn("a:latin")) if rPr is not None else None
+                        tf_name = (
+                            (ea_el.get("typeface") if ea_el is not None else None)
+                            or (lat_el.get("typeface") if lat_el is not None else None)
+                            or r.font.name
+                        )
+                        if tf_name != FONT:
+                            issues.append(
+                                f"Slide {idx}: 字體非 {FONT}（實為 {tf_name}）[{r.text.strip()[:24]}]"
+                            )
+                        # 檢查英文彎引號
+                        if _RE_EN_APOS.search(r.text):
+                            issues.append(
+                                f"Slide {idx}: 英文含彎引號（應改用直引號 '）[{r.text.strip()[:30]}]"
+                            )
+
+        if check_logo and logo_count != 1:
+            issues.append(f"Slide {idx}: 右上角教會 logo 數量異常（應為 1，實為 {logo_count}）")
+
+    return issues
+
+
 def main():
     ap = argparse.ArgumentParser(description="崇拜程序表 → PPTX 骨架")
-    ap.add_argument("--spec", required=True, help="程序結構 JSON 路徑")
-    ap.add_argument("--out", required=True, help="輸出 .pptx 路徑")
+    ap.add_argument("--spec", help="程序結構 JSON 路徑")
+    ap.add_argument("--out", help="輸出 .pptx 路徑")
     ap.add_argument("--bg", default=DEFAULT_BG, help="通用背景圖路徑")
+    ap.add_argument("--verify", help="只檢查既有 .pptx（不重新生成）")
     args = ap.parse_args()
+
+    if args.verify:
+        prs = Presentation(args.verify)
+        issues = verify_pptx(prs)
+        if issues:
+            print(f"[verify] FOUND {len(issues)} issue(s) in {args.verify}:")
+            for msg in issues:
+                print(f"  - {msg}")
+            sys.exit(1)
+        print(f"[verify] PASS ({len(prs.slides)} slides): {args.verify}")
+        return
+
+    if not args.spec or not args.out:
+        ap.error("生成 PPTX 時必須提供 --spec 及 --out（或改用 --verify 檢查現有檔案）")
 
     spec = json.load(open(args.spec, encoding="utf-8"))
     prs = Presentation()
@@ -1491,6 +1658,15 @@ def main():
     build(prs, spec, os.path.abspath(args.bg))
     prs.save(args.out)
     print(f"saved: {args.out}  slides: {len(prs.slides._sldIdLst)}")
+
+    check_logo = bool(os.path.exists(CHURCH_LOGO) and spec.get("meta", {}).get("include_logo", True))
+    issues = verify_pptx(prs, check_logo=check_logo)
+    if issues:
+        print(f"[verify] WARN {len(issues)} issue(s):")
+        for msg in issues:
+            print(f"  - {msg}")
+    else:
+        print(f"[verify] PASS ({len(prs.slides)} slides: #002060, {FONT}, straight quotes, fixed headers, logo OK)")
 
 
 if __name__ == "__main__":
