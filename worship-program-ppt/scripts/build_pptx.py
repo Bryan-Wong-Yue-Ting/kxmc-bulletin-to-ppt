@@ -519,7 +519,7 @@ def hymn_pages(prs, title, source=None, note=None, slides=None,
         if not page_lines:
             continue
         ps = blank(prs, bg_path)
-        add_text(ps, [(title, hdr_size, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+        add_text(ps, [(title, hdr_size, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                  align=PP_ALIGN.LEFT)
         if body_size is not None:
             sz = body_size
@@ -826,7 +826,7 @@ def _render_bilingual_reading_group(prs, header_ref, verses, per_page, bg_path):
 
         s = blank(prs, bg_path)
         hdr_sz = 26 if len(header_ref) > 30 else 30
-        add_text(s, [(header_ref, hdr_sz, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+        add_text(s, [(header_ref, hdr_sz, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                  align=PP_ALIGN.LEFT)
         _add_bilingual_divider_line(s)
         _add_bilingual_verse_table(s, chunk, zh_pt, en_pt)
@@ -849,7 +849,7 @@ def _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path):
         i += len(chunk)
 
         s = blank(prs, bg_path)
-        add_text(s, [(header_ref, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+        add_text(s, [(header_ref, 30, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                  align=PP_ALIGN.LEFT)
         display_lines = []
         for j, (ref, text, _) in enumerate(chunk):
@@ -927,7 +927,7 @@ def liturgy_pages(prs, title, pages, body_size=36, align=PP_ALIGN.LEFT,
     for body in pages:
         s = blank(prs, bg_path)
         if title:
-            add_text(s, [(title, 28, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+            add_text(s, [(title, 28, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                      align=PP_ALIGN.LEFT)
         formatted = [b if isinstance(b, tuple) else (b, body_size, False) for b in body]
         add_text(s, formatted, BOX_L, Cm(body_top),
@@ -936,17 +936,17 @@ def liturgy_pages(prs, title, pages, body_size=36, align=PP_ALIGN.LEFT,
 
 
 def bilingual_liturgy_pages(prs, title, pages, zh_size=30, en_size=22,
-                            bg_path=None):
-    """聯合崇拜中英雙語固定禮文（左中右英對照排版）。"""
+                            bg_path=None, bold=True):
+    """聯合崇拜中英雙語固定禮文（左中右英對照排版，中英文內文預設粗體）。"""
     for zh_lines, en_lines in pages:
         s = blank(prs, bg_path)
         if title:
-            add_text(s, [(title, 28, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+            add_text(s, [(title, 28, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                      align=PP_ALIGN.LEFT)
         # 左欄：中文
         add_text(
             s,
-            [(ln, zh_size, False) for ln in zh_lines],
+            [(ln, zh_size, bold) for ln in zh_lines],
             Cm(2.0), Cm(2.6), Cm(14.3), Cm(14.2),
             align=PP_ALIGN.LEFT,
             anchor=MSO_ANCHOR.MIDDLE,
@@ -964,7 +964,7 @@ def bilingual_liturgy_pages(prs, title, pages, zh_size=30, en_size=22,
         # 右欄：英文
         add_text(
             s,
-            [(ln, en_size, False) for ln in en_lines],
+            [(ln, en_size, bold) for ln in en_lines],
             Cm(17.4), Cm(2.6), Cm(14.2), Cm(14.2),
             align=PP_ALIGN.LEFT,
             anchor=MSO_ANCHOR.MIDDLE,
@@ -976,7 +976,7 @@ def item_pages(prs, title_zh, title_en, items, body_size=36, bg_path=None):
     for idx, item in enumerate(items, 1):
         for page_sz, page_paras in _layout_long_item(idx, item, start_size=body_size):
             s = blank(prs, bg_path)
-            add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+            add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                      align=PP_ALIGN.LEFT)
             add_text(s, [(p, page_sz, False) for p in page_paras],
                      BOX_L, BOX_T, BOX_W, BOX_H, align=PP_ALIGN.CENTER,
@@ -1018,14 +1018,14 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
             num = n if n is not None else seq
             for page_sz, page_paras in _layout_long_item(num, text, start_size=body_size):
                 s = blank(prs, bg_path)
-                add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+                add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                          align=PP_ALIGN.LEFT)
                 add_text(s, [("\n".join(page_paras), page_sz, False)],
                          BOX_L, BOX_T, BOX_W, BOX_H,
                          align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
         else:
             s = blank(prs, bg_path)
-            add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+            add_text(s, [(title_zh, 36, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                      align=PP_ALIGN.LEFT)
             lines = []
             for n, text in group:
@@ -1044,7 +1044,7 @@ def responsive_pages(prs, title_zh, title_en, pages, subtitle=None,
         page_lines = ([page] if isinstance(page, str) else list(page))
         sz = _pick_font_size(page_lines, start_size=body_size) or FIT_LADDER[-1]
         s = blank(prs, bg_path)
-        add_text(s, [(hdr, 28, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+        add_text(s, [(hdr, 28, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                  align=PP_ALIGN.LEFT)
         add_text(s, [(ln, sz, False) for ln in page_lines],
                  BOX_L, BOX_T, BOX_W, BOX_H,
@@ -1089,7 +1089,7 @@ def communion_call_pages(prs, zh="聖餐啟應文", en="COMMUNION CALL TO WORSHI
     divider(prs, zh, en, bg_path=bg_path)
     for page in COMMUNION_CALL:
         s = blank(prs, bg_path)
-        add_text(s, [(zh, 30, True)], Cm(1.71), Cm(0.55), Cm(30.25), Cm(1.7),
+        add_text(s, [(zh, 30, True)], Cm(1.71), Cm(0.55), Cm(28.5), Cm(1.7),
                  align=PP_ALIGN.LEFT)
         display_lines = [
             ((" ", 16, False) if ln == "" else (ln, body_size, False))
@@ -1442,11 +1442,11 @@ def build(prs, spec, bg_path):
         else:
             raise ValueError(f"未知環節類型：{t}")
 
-    # 每頁右下角統一加教會 Logo（x = 31.02 cm, y = 16.59 cm, 1.69 × 1.69 cm）
+    # 每頁右上角統一加教會 Logo（x = 30.73 cm, y = 0.40 cm, 1.69 × 1.69 cm）
     if os.path.exists(CHURCH_LOGO) and meta.get("include_logo", True):
         for s in prs.slides:
             s.shapes.add_picture(
-                CHURCH_LOGO, Cm(31.02), Cm(16.59), Cm(1.69), Cm(1.69)
+                CHURCH_LOGO, Cm(30.73), Cm(0.40), Cm(1.69), Cm(1.69)
             )
 
     # 修正 python-pptx 已知 bug：寫入 Speaker Notes 後有 notesMaster 關聯但漏寫

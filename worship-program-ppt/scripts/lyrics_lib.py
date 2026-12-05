@@ -73,7 +73,7 @@ def normalize_key(text):
     if not text:
         return ""
     s = text.strip()
-    s = re.sub(r"[《》〈〉「」『』\[\]()（）\s　·•,，.。:：;；!！?？\-–—_]+", "", s)
+    s = re.sub(r"[《》〈〉「」『』\[\]()（）\s　·•,，.。:：;；!！?？/／\-–—_]+", "", s)
     return s.lower()
 
 
