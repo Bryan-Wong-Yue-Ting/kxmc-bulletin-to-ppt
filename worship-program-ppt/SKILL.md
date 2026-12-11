@@ -12,7 +12,7 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
 ## 工作流程
 
 1. **選取並提取程序表內容（只做粵語崇拜，唔做國語堂）**：
-   - **跨月取檔規則**：每逢星期六 10:00 後於 Google Drive `Bulletin` 資料夾**同時掃描「本月」同「下月」兩個 `YYYY-MM` 子資料夾**（避免月尾 Bulletin 放咗去下個月），以檔名日期（`DD.MM.YYYY`）篩選**粵語**程序表（`粵_`），揀**版本號最大**嘅一份（`v2` > `v1` > 無版號 > 草稿）；如果搵唔到就喺 `HANDOFF` 寫明。
+   - **跨月取檔規則**：每逢星期六 00:01 後於 Google Drive `Bulletin` 資料夾**同時掃描「本月」同「下月」兩個 `YYYY-MM` 子資料夾**（避免月尾 Bulletin 放咗去下個月）。Bulletin cut-off 為**星期六 00:01**，當時是哪個版本就用哪個版本；之後如 Bulletin 有更新，才再安排校對。以檔名日期（`DD.MM.YYYY`）篩選**粵語**程序表（`粵_`），揀**版本號最大**嘅一份（`v2` > `v1` > 無版號 > 草稿）；如果搵唔到就喺 `HANDOFF` 寫明。
    - 把完整 Bulletin 檔名填入 `meta.bulletin_file`（會自動寫入第 1 頁封面 Speaker Notes）。
    - 用 PDF／文件工具讀取程序表，識別崇拜次序、環節、詩名出處、經文參考、代禱事項、家事消息（核對粗體／【】標題）。
    - **聖餐主日固定環節（已內建，直接套用）**：
@@ -47,6 +47,9 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
    - 列出今週所用 Bulletin 檔名及每首歌狀態（`verified_`、`draft_`、`missing`）。
    - 校對完喺 Google Drive 將 `03 Lyrics Library` 內正確歌詞檔名前綴改為 `verified_`，有錯改為 `need_fix_` 並加備註。
    - 講道圖文頁、未預存之特別節期禱文、詩歌專用背景按需要人手補上。
+7. **定稿發佈至 `06 Public Output`**：
+   - 每次定稿（包括之後因 Bulletin 更新或校對再出的新版本）上傳最新版本至 Google Drive `06 Public Output`（Folder ID：`1Ip2sJderC9YR9PDPeB2V7iMWx1UJ8VCb`）時，**只保留當日要用的最新一份崇拜 PPT，並同時刪除 `06 Public Output` 內較舊的崇拜 PPT**（`05 Weekly PPT (Private)` 已有留底），令負責播放的同工只會看到當日要用的一份。
+   - **不可刪除或改動 `06 Public Output` 內的《`Promotion deck.pptx`》**（崇拜後循環播放的推廣 PPT，由 Franky 負責）。
 
 ## 規格參考
 
