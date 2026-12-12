@@ -32,14 +32,14 @@
 |---|---|---|
 | `silence` | 肅靜提示中英頁 | — |
 | `divider` | 環節分隔頁 | `zh`、`en`、`extra`（可選，字串或字串陣列，副題／詩名出處／多段經文） |
-| `communion_call` | 聖餐啟應文：分隔頁＋固定 4 頁（上帝是靈／光／權能／愛，左對齊上下置中，唔加「這是主的話語」） | `zh`（可選，預設 `"聖餐啟應文"`）、`en`（可選）、`body_size`（可選，預設 `32`） |
+| `communion_call` | 聖餐啟應文：分隔頁＋固定 4 頁（上帝是靈／光／權能／愛，左對齊上下置中，唔加「這是主的話語」） | `zh`（可選，預設 `"聖餐啟應文"`）、`en`（可選）、`body_size`（可選，預設 `36`） |
 | `advent` | 將臨期／聖誕期啓應宣召＋燃點蠟燭頁（自動讀取 `references/seasonal-liturgy.json`） | `week`（`1`–`5`）或 `date`（如 `"2026-12-06"`）、`season`（可選，預設 `"advent_2026"`） |
 | `responsive` | 自訂特別節期啓應宣召／禮文頁 | `zh`、`en`、`pages`（每頁字串陣列）、`subtitle`（可選）、`header`（可選）、`body_size`（可選） |
-| `reading` | 經文段：分隔頁＋逐頁經文＋回應頁（跨多卷書時每轉書卷自動開新頁並換該卷頁首標題；聯合崇拜自動出**左中右英**逐節對齊雙語經文） | `zh`、`en`、`ref`（字串或字串陣列）、`segments`、`response`、`bilingual`（可選，聯合崇拜預設 `true`）、`en_translation`（可選，預設 `"NIV"`） |
+| `reading` | 經文段：分隔頁＋逐頁經文（章節號獨立一行 28 pt＋正文 40 pt）＋回應頁（跨多卷書自動換頁首；聯合崇拜自動出**左中右英**逐節對齊雙語經文） | `zh`、`en`、`ref`（字串或字串陣列）、`segments`、`response`、`bilingual`（可選，聯合崇拜預設 `true`）、`en_translation`（可選，預設 `"NIV"`） |
 | `hymn` | 詩歌標題頁＋歌詞頁（無歌詞時退回占位頁） | `title`、`source`（可選）、`slides`（或雙語分開 `slides_zh`＋`slides_en`）、`lyrics_status`（`verified`/`draft`/`need_fix`/`missing`）、`lyrics_url`、`lyrics_note`、`body_size`（可選）、`note`（無歌詞時自訂占位提示） |
 | `sermon` | 講道標題頁（講道圖文頁不屬骨架） | `title`、`speaker`、`interpreter`（可選，預設繼承 `meta.interpreter`） |
-| `creed` | 使徒信經：分隔頁＋4 頁（內建固定禮文；聯合崇拜出**左中右英**雙語對照） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true`） |
-| `prayers` | 代禱：分隔頁＋每則一頁（**水平置中**，靠頂不垂直置中） | `title_zh`、`title_en`、`items[]`、`body_size`（可選） |
+| `creed` | 使徒信經：分隔頁＋5 頁（內建固定禮文；聯合崇拜出**左中右英**雙語對照） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true`） |
+| `prayers` | 代禱：分隔頁＋每則一頁（**靠左、靠頂對齊**，編號後用 Tab 懸掛縮排） | `title_zh`、`title_en`、`items[]`、`body_size`（可選） |
 | `lord_prayer` | 主禱文：分隔頁＋3 頁（內建固定禮文；聯合崇拜出**左中右英**雙語對照） | `bilingual`（可選，聯合崇拜 `meta.joint_service: true` 時預設 `true`） |
 | `offering_divider` | 什一奉獻分隔頁＋銀行戶口資料頁（自動匯入 `assets/offering_bank_detail.pptx`） | `include_bank_detail`（可選，預設 `true`）、`bank_pptx_path`（可選） |
 | `doxology` | 獻呈分隔頁＋獻禮文固定頁 | — |

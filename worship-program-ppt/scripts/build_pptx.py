@@ -46,8 +46,7 @@ SEASONAL_LITURGY_PATH = os.path.join(HERE, "..", "references", "seasonal-liturgy
 
 # 不可出現於行首嘅標點（避頭點 / Kinsoku）
 NO_LEAD_PUNCT = "，。、；：！？）」』》〉】”’.,;:!?)]}—…"
-_RE_SPACE_BEFORE_PUNCT = re.compile(r"[ \t]+([" + re.escape("，。、；：！？）」』》〉】.,;:!?") + r"])")
-_RE_PROTECT_PUNCT = re.compile(r"(?<=[^\s\u2060])([" + re.escape(NO_LEAD_PUNCT) + r"])")
+_RE_SPACE_BEFORE_PUNCT = re.compile(r"[ \t]+([" + re.escape("，。、；：！？）」』》〉】”.,;:!?)]}") + r"])")
 _RE_CONGREGATION_PREFIX = re.compile(
     r"^(應|會眾|一齊|People)([：:])"
 )
@@ -57,20 +56,30 @@ CREED = [
     ["我信上帝，全能的父，", "創造天地的主；",
      "我信我主耶穌基督，", "上帝獨生的子；"],
     ["因聖靈感孕，", "為童貞女馬利亞所生，",
-     "在本丢彼拉多手下受難，", "被釘於十字架，"],
+     "在本丟彼拉多手下受難，", "被釘於十字架，"],
     ["受死，埋葬；降在陰間；", "第三天從死人中復活；",
      "升天，坐在全能父上帝的右邊；", "將來必從那裡降臨，",
      "審判活人死人。"],
-    ["我信聖靈；", "我信聖而公之教會；", "我信聖徒相通；",
-     "我信罪得赦免；", "我信身體復活；", "我信永生。", "阿們。"],
+    ["我信聖靈；", "我信聖而公之教會；", "我信聖徒相通；"],
+    ["我信罪得赦免；", "我信身體復活；", "我信永生。", "阿們。"],
 ]
 
 LORD_PRAYER = [
-    ["我們在天上的父，願人都尊祢的名為聖，願祢的國降臨，",
-     "願祢的旨意行在地上，如同行在天上。"],
-    ["我們日用的飲食，今日賜給我們。免我們的債，如同我們免了人的債，",
-     "不叫我們遇見試探，救我們脫離兇惡。"],
-    ["因為國度、權柄、榮耀，全是祢的，直到永遠。", "阿們！"],
+    ["我們在天上的父，",
+     "願人都尊祢的名為聖，",
+     "願祢的國降臨，",
+     "願祢的旨意行在地上，",
+     "如同行在天上。"],
+    ["我們日用的飲食，",
+     "今日賜給我們。",
+     "免我們的債，",
+     "如同我們免了人的債，",
+     "不叫我們遇見試探，",
+     "救我們脫離兇惡。"],
+    ["因為國度、權柄、榮耀，",
+     "全是祢的，",
+     "直到永遠。",
+     "阿們！"],
 ]
 
 # 聯合崇拜中英對照版（左中右英）：每頁為 (中文行陣列, 英文行陣列)
@@ -234,7 +243,7 @@ COMMUNION_CALL = [
 BENEDICTION = [
     ["啓：願以馬內利的真神賜福給你，保護你和你所愛的人。",
      "應：感謝上帝的慈愛和信實。"],
-    ["啓：願復活的耶穌，差遣你們在人群中，宣告他復活的好消息。",
+    ["啓：願復活的耶穌，差遣你們在人群中，宣告祂復活的好消息。",
      "應：主耶穌，我們樂意遵循你的誡命和大使命。"],
     ["啓：願賜恩惠的保惠師，幫助你們去完成任務。",
      "應：感謝三位一體的獨一真神，你是我們的生命，力量和盼望，直到永遠。"],
@@ -243,8 +252,8 @@ BENEDICTION = [
 ]
 
 RESPONSE = {
-    "word": ("啟：這是主的話語", "應：感謝上帝"),
-    "gospel": ("啟：這是主的福音", "應：感謝上帝"),
+    "word": ("啓：這是主的話語", "應：感謝上帝"),
+    "gospel": ("啓：這是主的福音", "應：感謝上帝"),
 }
 
 SHORT_LIMIT = 20  # 字數 ≤ 20 視為短項，可與相鄰同短項合頁
@@ -252,6 +261,11 @@ SHORT_LIMIT = 20  # 字數 ≤ 20 視為短項，可與相鄰同短項合頁
 
 # ── 基礎繪圖 helpers ─────────────────────────────────────────────────────────
 _RE_EN_APOS = re.compile(r"(?<=[A-Za-z0-9])\u2060?[’‘]|[’‘](?=\u2060?[A-Za-z0-9])")
+_RE_HANG_PREFIX = re.compile(
+    r"^(啟|啓|應|一齊|主席|會眾|Leader|People|Minister|Congregation)([：:])[ \t]*(.*)$",
+    re.DOTALL,
+)
+_RE_NUM_PREFIX = re.compile(r"^(\d+\.)[ \t]*(.*)$", re.DOTALL)
 
 
 def _normalize_english_quotes(text):
@@ -262,25 +276,50 @@ def _normalize_english_quotes(text):
 
 
 def _protect_no_leading_punct(text):
-    """防止標點符號跌落下一行行首：
+    """清理文字以免干擾東亞避頭點與直引號排版：
     1) 將英文彎引號 ’ ‘ 轉為直引號 '（Layout Guide 第 26 條）；
-    2) 移除標點前多餘空白；
-    3) 在行首禁忌標點前插入零寬不換行連接符 U+2060（Word Joiner），
-       確保 PowerPoint 同 Google Slides 預覽都唔會喺標點前斷行。
+    2) 清除任何殘留 U+2060（避免打斷 PowerPoint / 轉圖引擎原生效避頭點相鄰檢查）；
+    3) 移除標點前多餘空白。
     """
     if not text or not text.strip():
         return text
-    normalized = _normalize_english_quotes(text)
-    cleaned = _RE_SPACE_BEFORE_PUNCT.sub(r"\1", normalized)
-    return _RE_PROTECT_PUNCT.sub("\u2060\\1", cleaned)
+    normalized = _normalize_english_quotes(text).replace("\u2060", "")
+    return _RE_SPACE_BEFORE_PUNCT.sub(r"\1", normalized)
 
 
 def _apply_kinsoku(p):
-    """開啟東亞避頭尾點斷行規則（eaLnBrk=1, hangingPunct=1, latinLnBrk=0）。"""
+    """開啟東亞避頭尾點斷行規則（eaLnBrk=1, latinLnBrk=0, hangingPunct=0）。
+    hangingPunct=0 防止雙重收尾標點（。」/。』/？」）被懸掛拆散而把引號推去下一行行首。"""
     pPr = p._p.get_or_add_pPr()
     pPr.set("eaLnBrk", "1")
     pPr.set("latinLnBrk", "0")
-    pPr.set("hangingPunct", "1")
+    pPr.set("hangingPunct", "0")
+
+
+def _set_tab_stop(pPr, pos_emu):
+    old = pPr.find(qn("a:tabLst"))
+    if old is not None:
+        pPr.remove(old)
+    tab_lst = etree.Element(qn("a:tabLst"))
+    tab = etree.SubElement(tab_lst, qn("a:tab"))
+    tab.set("pos", str(pos_emu))
+    tab.set("algn", "l")
+    # 依 OOXML <a:pPr> 子元素順序插在 defRPr / extLst 之前
+    for idx, child in enumerate(list(pPr)):
+        if child.tag in (qn("a:defRPr"), qn("a:extLst")):
+            pPr.insert(idx, tab_lst)
+            return
+    pPr.append(tab_lst)
+
+
+def _hang_em_for_prefix(lbl):
+    if lbl in ("啟", "啓", "應"):
+        return 2.25
+    if lbl in ("一齊", "主席", "會眾"):
+        return 3.25
+    if any("\u4e00" <= ch <= "\u9fff" for ch in lbl):
+        return len(lbl) + 1.25
+    return 0.58 * (len(lbl) + 1.5)
 
 
 def set_run(run, size, bold=False, color=NAVY):
@@ -290,8 +329,14 @@ def set_run(run, size, bold=False, color=NAVY):
     run.font.color.rgb = color
     rPr = run._r.get_or_add_rPr()
     txt = run.text or ""
-    ascii_cnt = sum(1 for ch in txt if ord(ch) < 128)
-    rPr.set("lang", "en-GB" if (txt and ascii_cnt / len(txt) > 0.7) else "zh-HK")
+    has_cjk = any(
+        ("\u4e00" <= ch <= "\u9fff")
+        or ("\u3400" <= ch <= "\u4dbf")
+        or ("\u3000" <= ch <= "\u303f")
+        or ("\uff00" <= ch <= "\uffef")
+        for ch in txt
+    )
+    rPr.set("lang", "zh-HK" if (has_cjk or not txt.strip()) else "en-GB")
     for tag in ("a:latin", "a:ea", "a:cs"):
         el = rPr.find(qn(tag))
         if el is None:
@@ -304,53 +349,69 @@ HEADER_L = Cm(1.71)
 HEADER_T = Cm(0.55)
 HEADER_W = Cm(28.5)
 HEADER_H = Cm(1.7)
+HEADER_SIZE = 28
 
 
-def add_header(slide, text, size=28):
+def add_header(slide, text, size=HEADER_SIZE):
     """統一新增頁首文字框，確保位置、尺寸、字重及深藍 #002060 顏色完全一致。"""
     return add_text(
         slide, [(text, size, True)],
         HEADER_L, HEADER_T, HEADER_W, HEADER_H,
         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+        margins=(0.35, 0.15, 0.35, 0.15),
     )
 
 
 def add_text(slide, lines, left, top, width, height, align=PP_ALIGN.CENTER,
              anchor=MSO_ANCHOR.MIDDLE, default_size=32, default_bold=False,
-             bold_responsive=False):
+             bold_responsive=False, line_spacing=1.1, margins=(0.5, 0.5, 0.5, 0.5)):
     tb = slide.shapes.add_textbox(left, top, width, height)
     tf = tb.text_frame
     tf.word_wrap = True
     tf.vertical_anchor = anchor
-    tf.margin_left = Cm(0.5)
-    tf.margin_right = Cm(0.5)
-    tf.margin_top = Cm(0.5)
-    tf.margin_bottom = Cm(0.5)
+    ml, mt, mr, mb = margins
+    tf.margin_left = Cm(ml)
+    tf.margin_right = Cm(mr)
+    tf.margin_top = Cm(mt)
+    tf.margin_bottom = Cm(mb)
+    prev_hang_emu = None
     for i, line in enumerate(lines):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = align
-        p.line_spacing = 1.1
+        p.line_spacing = line_spacing
         _apply_kinsoku(p)
         text, size, bold = (line if isinstance(line, tuple)
                              else (line, default_size, default_bold))
-        # 所有以「啓：」「啟：」「應：」「一齊：」或數字編號（「1. 」「10. 」）開頭嘅左對齊段落
-        # 統一套用懸掛縮排（第 2 行起自動對齊第 1 行正文首字，唔改變原文同字號）
+        # 所有以「啓：」「啟：」「應：」「一齊：」「主席：」「會眾：」或數字編號（「1.」「10.」）
+        # 開頭嘅左對齊段落統一套用懸掛縮排＋Tab（Layout Guide 第 8 條）
         if align == PP_ALIGN.LEFT:
-            m_hang = re.match(r"^(啟|啓|應|一齊)([：:])", text)
-            m_num = re.match(r"^(\d+\.\s*)", text) if not m_hang else None
-            if m_hang:
-                lbl, colon = m_hang.group(1), m_hang.group(2)
-                hang_em = (len(lbl) + (1.0 if colon == "：" else 0.5))
-                hang_emu = int(round(hang_em * size * 12700))
-                pPr = p._p.get_or_add_pPr()
-                pPr.set("marL", str(hang_emu))
-                pPr.set("indent", str(-hang_emu))
-            elif m_num:
-                hang_em = 0.62 * len(m_num.group(1))
-                hang_emu = int(round(hang_em * size * 12700))
-                pPr = p._p.get_or_add_pPr()
-                pPr.set("marL", str(hang_emu))
-                pPr.set("indent", str(-hang_emu))
+            if not text.strip():
+                prev_hang_emu = None
+            else:
+                m_hang = _RE_HANG_PREFIX.match(text)
+                m_num = _RE_NUM_PREFIX.match(text) if not m_hang else None
+                if m_hang:
+                    lbl, colon, rest = m_hang.group(1), m_hang.group(2), m_hang.group(3)
+                    text = f"{lbl}{colon}\t{rest}" if rest else f"{lbl}{colon}"
+                    hang_emu = int(round(_hang_em_for_prefix(lbl) * size * 12700))
+                    pPr = p._p.get_or_add_pPr()
+                    pPr.set("marL", str(hang_emu))
+                    pPr.set("indent", str(-hang_emu))
+                    _set_tab_stop(pPr, hang_emu)
+                    prev_hang_emu = hang_emu
+                elif m_num:
+                    num_lbl, rest = m_num.group(1), m_num.group(2)
+                    text = f"{num_lbl}\t{rest}" if rest else num_lbl
+                    hang_emu = int(round(0.58 * len(num_lbl) * size * 12700))
+                    pPr = p._p.get_or_add_pPr()
+                    pPr.set("marL", str(hang_emu))
+                    pPr.set("indent", str(-hang_emu))
+                    _set_tab_stop(pPr, hang_emu)
+                    prev_hang_emu = hang_emu
+                elif prev_hang_emu is not None:
+                    pPr = p._p.get_or_add_pPr()
+                    pPr.set("marL", str(prev_hang_emu))
+                    pPr.set("indent", "0")
 
         is_cong = bool(
             bold_responsive and not bold and _RE_CONGREGATION_PREFIX.match(text)
@@ -537,25 +598,85 @@ def hymn_pages(prs, title, source=None, note=None, slides=None,
         title, source, lyrics_status, lyrics_url, lyrics_note
     ))
 
-    # 歌詞頁：每頁 2–4 句置中，沿用通用背景與半透明白色面板
-    hdr_size = 20 if len(title) > 26 else 24
+def _fit_header_size(text, default_sz=HEADER_SIZE):
+    usable_w_pt = (28.5 - 0.7) * 28.3465
+    est_w = sum((0.60 if ord(ch) < 128 else 1.04) * default_sz for ch in text)
+    if est_w <= usable_w_pt:
+        return default_sz
+    for sz in (26, 24, 22, 20):
+        if sz < default_sz and sum((0.60 if ord(ch) < 128 else 1.04) * sz for ch in text) <= usable_w_pt:
+            return sz
+    return 20
+
+
+def _pick_hymn_body_size(pages_list, is_en=False):
+    if not pages_list:
+        return 38 if is_en else 44
+    ladder = (38, 36, 34, 32) if is_en else (44, 42, 40, 38, 36)
+    # 優先揀令每一句盡量不折行（或整體行數 ≤ 4）且全首頁數均能舒適放入歌詞框嘅最大統一字號
+    for sz in ladder:
+        if all(
+            _est_total_lines(pg, sz, box_w_cm=29.4, mar_lr_cm=1.0) <= max(4, len(pg))
+            and _fits_box(pg, sz, box_w_cm=29.4, box_h_cm=14.0)
+            for pg in pages_list
+        ):
+            return sz
+    for sz in ladder:
+        if all(_fits_box(pg, sz, box_w_cm=29.4, box_h_cm=14.0) for pg in pages_list):
+            return sz
+    return ladder[-1]
+
+
+def hymn_pages(prs, title, source=None, note=None, slides=None,
+               slides_zh=None, slides_en=None, lyrics_status=None,
+               lyrics_url=None, lyrics_note=None, body_size=None,
+               bg_path=None):
+    # 雙語規則：先全部中文頁，再全部英文頁
+    if slides_zh or slides_en:
+        all_slides = list(slides_zh or []) + list(slides_en or [])
+    else:
+        all_slides = list(slides or [])
+
+    s = blank(prs, bg_path)
+    lines = _format_hymn_title_lines(title)
+    if source:
+        lines.append((source, 18, False))
+
+    if not all_slides:
+        placeholder = note or "【歌詞待補：請人手貼上歌詞】"
+        lines.append((placeholder, 18, False))
+        add_text(s, lines, Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0), align=PP_ALIGN.CENTER)
+        effective_status = lyrics_status or "missing"
+        set_notes(s, _build_hymn_notes(
+            title, source, effective_status, lyrics_url, lyrics_note
+        ))
+        return s
+
+    add_text(s, lines, Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0), align=PP_ALIGN.CENTER)
+    set_notes(s, _build_hymn_notes(
+        title, source, lyrics_status, lyrics_url, lyrics_note
+    ))
+
+    # 歌詞頁：每頁 2–4 句置中，沿用通用背景與半透明白色面板；全首同語種頁面統一字號
+    parsed_pages = []
     for page in all_slides:
         if isinstance(page, str):
             page_lines = [ln.strip() for ln in page.splitlines() if ln.strip()]
         else:
             page_lines = [str(ln).strip() for ln in page if str(ln).strip()]
-        if not page_lines:
-            continue
+        if page_lines:
+            parsed_pages.append((page_lines, _is_mostly_ascii(page_lines)))
+
+    hdr_size = _fit_header_size(title, HEADER_SIZE)
+    zh_pages = [pg for pg, is_en in parsed_pages if not is_en]
+    en_pages = [pg for pg, is_en in parsed_pages if is_en]
+    zh_sz = body_size if body_size is not None else _pick_hymn_body_size(zh_pages, is_en=False)
+    en_sz = body_size if body_size is not None else _pick_hymn_body_size(en_pages, is_en=True)
+
+    for page_lines, is_en in parsed_pages:
         ps = blank(prs, bg_path)
         add_header(ps, title, size=hdr_size)
-        if body_size is not None:
-            sz = body_size
-        elif _is_mostly_ascii(page_lines):
-            max_len = max(len(x) for x in page_lines)
-            sz = 32 if (max_len > 42 or len(page_lines) > 4) else 36
-        else:
-            max_len = max(len(x) for x in page_lines)
-            sz = 36 if (max_len > 18 or len(page_lines) > 4) else 38
+        sz = en_sz if is_en else zh_sz
         add_text(ps, [(ln, sz, False) for ln in page_lines],
                  Cm(2.2), Cm(2.7), Cm(29.4), Cm(14.0),
                  align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
@@ -585,39 +706,70 @@ def amen_pages(prs, source=None):
 # 內容框嚴格收喺白色半透明面板（L=1.71, T=2.34, W=30.25, H=14.78）之內
 BOX_L_CM, BOX_T_CM, BOX_W_CM, BOX_H_CM = 2.0, 2.6, 29.6, 14.2
 BOX_L, BOX_T, BOX_W, BOX_H = Cm(BOX_L_CM), Cm(BOX_T_CM), Cm(BOX_W_CM), Cm(BOX_H_CM)
-FIT_LADDER = (36, 32, 30, 28, 26)
+FIT_LADDER = (36, 32)
 
 
-def _est_para_lines(text, font_pt, box_w_cm=BOX_W_CM):
+def _infer_hang_cm(paragraphs, font_pt):
+    if not paragraphs:
+        return 0.0
+    p0 = paragraphs[0]
+    m_hang = _RE_HANG_PREFIX.match(p0)
+    if m_hang:
+        return _hang_em_for_prefix(m_hang.group(1)) * font_pt / 28.3465
+    m_num = _RE_NUM_PREFIX.match(p0)
+    if m_num:
+        return 0.58 * len(m_num.group(1)) * font_pt / 28.3465
+    return 0.0
+
+
+def _est_para_lines(text, font_pt, box_w_cm=BOX_W_CM, mar_lr_cm=1.0, hang_cm=0.0):
     if not text or not text.strip():
         return 1
-    usable_w_pt = (box_w_cm - 1.0) * 28.3465
-    # 保守字寬估算（兼顧 PowerPoint Microsoft YaHei 與 Google Slides 替代字體）
-    w = sum((0.62 if ord(ch) < 128 else 1.08) * font_pt for ch in text)
+    usable_w_pt = max(font_pt * 4.0, (box_w_cm - mar_lr_cm - hang_cm) * 28.3465)
+    body = text
+    if hang_cm > 0:
+        m_hang = _RE_HANG_PREFIX.match(body)
+        if m_hang:
+            body = m_hang.group(3)
+        else:
+            m_num = _RE_NUM_PREFIX.match(body)
+            if m_num:
+                body = m_num.group(2)
+    body = body.replace("\u2060", "").replace("\t", "")
+    # 字寬估算（兼顧 Windows Microsoft JhengHei 與雲端預覽字體）
+    w = sum((0.60 if ord(ch) < 128 else 1.04) * font_pt for ch in body)
     return max(1, math.ceil(w / usable_w_pt))
 
 
-def _est_total_lines(paragraphs, font_pt, box_w_cm=BOX_W_CM):
+def _est_total_lines(paragraphs, font_pt, box_w_cm=BOX_W_CM, mar_lr_cm=1.0, hang_cm=0.0):
     total = 0
     for p in paragraphs:
         for sub in p.split("\n"):
-            total += _est_para_lines(sub, font_pt, box_w_cm)
+            total += _est_para_lines(sub, font_pt, box_w_cm=box_w_cm, mar_lr_cm=mar_lr_cm, hang_cm=hang_cm)
     return total
 
 
-def _fits_box(paragraphs, font_pt, box_w_cm=BOX_W_CM, box_h_cm=BOX_H_CM):
-    usable_h_pt = (box_h_cm - 1.0) * 28.3465
-    # 保守行高估算（1.54× 字號），確保喺 PowerPoint 同 Google Slides 都有底邊留白
-    line_h_pt = font_pt * 1.54
-    return _est_total_lines(paragraphs, font_pt, box_w_cm) * line_h_pt <= usable_h_pt
+def _fits_box(paragraphs, font_pt, box_w_cm=BOX_W_CM, box_h_cm=BOX_H_CM,
+              line_spacing=1.1, mar_tb_cm=1.0, mar_lr_cm=1.0, check_hang=False):
+    usable_h_pt = (box_h_cm - mar_tb_cm) * 28.3465
+    # Microsoft JhengHei 單行實際字框約 1.336 em；乘上 line_spacing 係實際視覺行高
+    line_h_pt = font_pt * (1.35 * line_spacing)
+    hang_cm = _infer_hang_cm(paragraphs, font_pt) if check_hang else 0.0
+    return _est_total_lines(
+        paragraphs, font_pt, box_w_cm=box_w_cm, mar_lr_cm=mar_lr_cm, hang_cm=hang_cm
+    ) * line_h_pt <= usable_h_pt
 
 
-def _pick_font_size(paragraphs, start_size=36, ladder=FIT_LADDER):
+def _pick_font_size(paragraphs, start_size=36, ladder=FIT_LADDER,
+                    line_spacing=1.1, mar_tb_cm=1.0, check_hang=False):
     candidates = [s for s in ladder if s <= start_size]
     if start_size not in candidates:
         candidates = [start_size] + candidates
     for sz in candidates:
-        if _fits_box(paragraphs, sz):
+        if _fits_box(
+            paragraphs, sz, line_spacing=line_spacing,
+            mar_tb_cm=mar_tb_cm, check_hang=check_hang
+        ):
             return sz
     return None
 
@@ -649,28 +801,38 @@ def _split_sentences(para):
     return [p.strip() for p in parts if p.strip()]
 
 
+def _split_clauses(sent):
+    parts = re.findall(r"[^，,：:]+[，,：:]?", sent)
+    return [p.strip() for p in parts if p.strip()]
+
+
 def _layout_long_item(prefix_num, text, start_size=36, ladder=FIT_LADDER):
-    """先試縮字（36→32→30→28→26）塞入單頁；26pt 仍爆頁先自動按段／句拆頁並加（1/N）。"""
+    """先試 36→32 pt 塞入單頁（不再縮去 26–30 pt）；32 pt 仍放不下則自動拆頁並加（1/N），
+    同時強制同一則事項所有拆頁使用完全一致的字號。"""
     raw_lines = [ln.strip() for ln in text.strip().split("\n") if ln.strip()]
     if not raw_lines:
         return [(start_size, [f"{prefix_num}."])]
     first_para = f"{prefix_num}. {raw_lines[0]}"
     full_paras = [first_para] + raw_lines[1:]
-    sz = _pick_font_size(full_paras, start_size=start_size, ladder=ladder)
+    sz = _pick_font_size(full_paras, start_size=start_size, ladder=ladder, check_hang=True)
     if sz is not None:
         return [(sz, full_paras)]
 
-    # 去到最小字號（26pt）仍然放唔落 → 拆成多頁，頁首保留原編號＋標題（i/N）
+    # 去到下限（32 pt）仍然放唔落 → 拆成多頁，頁首保留原編號＋標題（i/N）
     min_sz = ladder[-1]
     heading, body_paras = _extract_heading_and_body(prefix_num, text)
-    # 若單一段落太長，預先按句號拆成可組合嘅單位
+    # 若單一段落太長，預先按句號（必要時按逗號）拆成可組合嘅單位
     units = []
     for p in body_paras:
-        if _fits_box([f"{heading}（9/9）", p], min_sz):
+        if _fits_box([f"{heading}（9/9）", p], min_sz, check_hang=True):
             units.append((p, True))   # True = 獨立段落
         else:
             for sent in _split_sentences(p):
-                units.append((sent, False))  # False = 同段分句
+                if _fits_box([f"{heading}（9/9）", sent], min_sz, check_hang=True):
+                    units.append((sent, False))
+                else:
+                    for cl in _split_clauses(sent):
+                        units.append((cl, False))
 
     pages_units = []
     cur = []
@@ -690,29 +852,40 @@ def _layout_long_item(prefix_num, text, start_size=36, ladder=FIT_LADDER):
             out.append(buf)
         return out
 
-    # 拆頁時目標字號用較舒適嘅 30pt（唔逼到 26pt），除非單一單位必須用 min_sz
-    split_target = 30 if 30 in ladder else min_sz
+    split_target = min_sz
     for u in units:
         cand = cur + [u]
         cand_paras = [f"{heading}（9/9）"] + render_units(cand)
-        if _fits_box(cand_paras, split_target):
+        if _fits_box(cand_paras, split_target, check_hang=True):
             cur = cand
         elif not cur:
             cur = [u]
         else:
-            pages_units.append(render_units(cur))
-            cur = [u]
+            if (len(cur) > 1 and cur[-1][1]
+                    and len(cur[-1][0]) <= 24
+                    and cur[-1][0].rstrip().endswith(("：", ":", "︰"))):
+                orphan = cur.pop()
+                pages_units.append(render_units(cur))
+                cur = [orphan, u]
+            else:
+                pages_units.append(render_units(cur))
+                cur = [u]
     if cur:
         pages_units.append(render_units(cur))
 
     total_pages = len(pages_units)
-    result = []
-    for idx, p_body in enumerate(pages_units, 1):
-        p_head = f"{heading}（{idx}/{total_pages}）"
-        page_paras = [p_head] + p_body
-        page_sz = _pick_font_size(page_paras, start_size=start_size, ladder=ladder) or min_sz
-        result.append((page_sz, page_paras))
-    return result
+    raw_pages = [
+        [f"{heading}（{idx}/{total_pages}）"] + p_body
+        for idx, p_body in enumerate(pages_units, 1)
+    ]
+    # 強制同一則事項所有續頁（1/N…N/N）使用完全一致嘅字號
+    candidates = [s for s in ladder if s <= start_size] or [min_sz]
+    shared_sz = min_sz
+    for cand_sz in candidates:
+        if all(_fits_box(pg, cand_sz, check_hang=True) for pg in raw_pages):
+            shared_sz = cand_sz
+            break
+    return [(shared_sz, pg) for pg in raw_pages]
 
 
 def _format_book_group_ref(book, segs, bilingual=False):
@@ -838,7 +1011,7 @@ def _render_bilingual_reading_group(prs, header_ref, verses, per_page, bg_path,
     # 若兩節估算高度總和超出白色面板高度，自動拆成 1 節 1 頁。
     zh_pt, en_pt = 26, 20
     if hdr_sz is None:
-        hdr_sz = 26 if len(header_ref) > 30 else 30
+        hdr_sz = _fit_header_size(header_ref, HEADER_SIZE)
     i = 0
     while i < len(verses):
         chunk = verses[i:i + per_page]
@@ -860,21 +1033,27 @@ def _render_bilingual_reading_group(prs, header_ref, verses, per_page, bg_path,
         _add_bilingual_verse_table(s, chunk, zh_pt, en_pt)
 
 
+def _mono_reading_fits(chunk, body_pt, box_h_cm=BOX_H_CM, line_spacing=1.1, mar_tb_cm=0.7):
+    usable_h_pt = (box_h_cm - mar_tb_cm) * 28.3465
+    factor = 1.35 * line_spacing
+    total_h = 0.0
+    for j, (_, txt, _) in enumerate(chunk):
+        if j > 0:
+            total_h += 24 * factor  # 節與節之間空行
+        total_h += 28 * factor      # 獨立一行章節號（28 pt）
+        total_h += _est_para_lines(txt, body_pt) * body_pt * factor
+    return total_h <= usable_h_pt
+
+
 def _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path,
-                               hdr_sz=30):
-    # 單語中文經文排版：預設每頁 per_page 節，每節之間隔一個空行；
-    # 若兩節加空行喺 36pt 會超出白色面板，自動拆成 1 節 1 頁。
+                               hdr_sz=HEADER_SIZE, body_pt=40):
+    # 單語中文經文排版（Layout Guide 第 14 條）：章節號獨立一行（28 pt）置於經文之上，
+    # 正文 40 pt，每節之間隔一個空行；兩節超出面板高度時自動拆成 1 節 1 頁。
     i = 0
     while i < len(verses):
         chunk = verses[i:i + per_page]
-        if len(chunk) > 1:
-            test_lines = []
-            for j, (ref, txt, _) in enumerate(chunk):
-                if j > 0:
-                    test_lines.append(" ")
-                test_lines.append(f"{ref}　{txt}")
-            if not _fits_box(test_lines, 36):
-                chunk = [verses[i]]
+        if len(chunk) > 1 and not _mono_reading_fits(chunk, body_pt):
+            chunk = [verses[i]]
         i += len(chunk)
 
         s = blank(prs, bg_path)
@@ -882,10 +1061,12 @@ def _render_mono_reading_group(prs, header_ref, verses, per_page, bg_path,
         display_lines = []
         for j, (ref, text, _) in enumerate(chunk):
             if j > 0:
-                display_lines.append((" ", 36, False))
-            display_lines.append((f"{ref}　{text}", 36, False))
+                display_lines.append((" ", 24, False))
+            display_lines.append((ref, 28, False))
+            display_lines.append((text, body_pt, False))
         add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
-                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+                 margins=(0.5, 0.35, 0.5, 0.35))
 
 
 def reading_pages(prs, zh, en, ref_text, segments, response="word",
@@ -916,10 +1097,9 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
                 grp["book"], grp["segs"], bilingual=bilingual
             ))
     # 同一經課內各書卷頁首字號完全一致（Layout Guide 第 23 條）
-    reading_hdr_sz = (
-        26 if (bilingual and any(len(h) > 30 for h in group_headers)) else 30
-    )
+    reading_hdr_sz = min(_fit_header_size(h, HEADER_SIZE) for h in group_headers) if group_headers else HEADER_SIZE
 
+    grouped_verses = []
     for grp, header_ref in zip(groups, group_headers):
         verses = []
         for seg in grp["segs"]:
@@ -933,14 +1113,24 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
             )
             for num, text_zh in v_zh.items():
                 verses.append((f"{seg['chapter']}:{num}", text_zh, v_en.get(num, "")))
+        grouped_verses.append((header_ref, verses))
 
+    # 同一經課內所有單語經文頁統一字號（預設 40 pt，極罕見超長單節才降為 36 pt）
+    mono_body_pt = 40
+    if not bilingual:
+        all_vs = [v for _, vs in grouped_verses for v in vs]
+        if any(not _mono_reading_fits([v], 40) for v in all_vs):
+            mono_body_pt = 36
+
+    for header_ref, verses in grouped_verses:
         if bilingual:
             _render_bilingual_reading_group(
                 prs, header_ref, verses, per_page, bg_path, hdr_sz=reading_hdr_sz
             )
         else:
             _render_mono_reading_group(
-                prs, header_ref, verses, per_page, bg_path, hdr_sz=reading_hdr_sz
+                prs, header_ref, verses, per_page, bg_path,
+                hdr_sz=reading_hdr_sz, body_pt=mono_body_pt
             )
 
     s = blank(prs, bg_path)
@@ -955,30 +1145,33 @@ def reading_pages(prs, zh, en, ref_text, segments, response="word",
             bold_responsive=True,
         )
     else:
-        add_text(s, [(a, 40, False), (b, 40, False)], Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0),
+        add_text(s, [(a, 42, False), (b, 42, False)], Cm(2.2), Cm(3.0), Cm(29.4), Cm(13.0),
                  align=PP_ALIGN.CENTER, bold_responsive=True)
 
 
-def liturgy_pages(prs, title, pages, body_size=36, align=PP_ALIGN.LEFT,
+def liturgy_pages(prs, title, pages, body_size=40, align=PP_ALIGN.LEFT,
                   body_top=2.6, body_height=14.2, bg_path=None,
-                  bold_responsive=False):
+                  bold_responsive=False, line_spacing=1.1, margins=(0.5, 0.5, 0.5, 0.5)):
+    hdr_sz = _fit_header_size(title, HEADER_SIZE) if title else HEADER_SIZE
     for body in pages:
         s = blank(prs, bg_path)
         if title:
-            add_header(s, title, size=28)
+            add_header(s, title, size=hdr_sz)
         formatted = [b if isinstance(b, tuple) else (b, body_size, False) for b in body]
         add_text(s, formatted, BOX_L, Cm(body_top),
                  BOX_W, Cm(body_height), align=align,
-                 anchor=MSO_ANCHOR.MIDDLE, bold_responsive=bold_responsive)
+                 anchor=MSO_ANCHOR.MIDDLE, bold_responsive=bold_responsive,
+                 line_spacing=line_spacing, margins=margins)
 
 
 def bilingual_liturgy_pages(prs, title, pages, zh_size=30, en_size=22,
                             bg_path=None, bold=True):
     """聯合崇拜中英雙語固定禮文（左中右英對照排版，中英文內文預設粗體）。"""
+    hdr_sz = _fit_header_size(title, HEADER_SIZE) if title else HEADER_SIZE
     for zh_lines, en_lines in pages:
         s = blank(prs, bg_path)
         if title:
-            add_header(s, title, size=28)
+            add_header(s, title, size=hdr_sz)
         # 左欄：中文
         add_text(
             s,
@@ -1008,13 +1201,15 @@ def bilingual_liturgy_pages(prs, title, pages, zh_size=30, en_size=22,
 
 
 def item_pages(prs, title_zh, title_en, items, body_size=36, bg_path=None):
+    """代禱事項（Layout Guide 第 7、8 條）：靠左、靠頂對齊，編號後用 Tab 懸掛縮排。"""
     divider(prs, title_zh, title_en, bg_path=bg_path)
+    hdr_sz = _fit_header_size(title_zh, HEADER_SIZE)
     for idx, item in enumerate(items, 1):
         for page_sz, page_paras in _layout_long_item(idx, item, start_size=body_size):
             s = blank(prs, bg_path)
-            add_header(s, title_zh, size=36)
+            add_header(s, title_zh, size=hdr_sz)
             add_text(s, [(p, page_sz, False) for p in page_paras],
-                     BOX_L, BOX_T, BOX_W, BOX_H, align=PP_ALIGN.CENTER,
+                     BOX_L, BOX_T, BOX_W, BOX_H, align=PP_ALIGN.LEFT,
                      anchor=MSO_ANCHOR.TOP)
 
 
@@ -1037,6 +1232,7 @@ def group_short(entries):
 
 def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=None):
     divider(prs, title_zh, title_en, bg_path=bg_path)
+    hdr_sz = _fit_header_size(title_zh, HEADER_SIZE)
     # 只保留要上投影嘅事項；可寫 {"text": "...", "include": false} 標記留 PDF。
     # n 保留程序表原文編號；唔填就依投影順序由 1 開始。
     kept = []
@@ -1053,13 +1249,13 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
             num = n if n is not None else seq
             for page_sz, page_paras in _layout_long_item(num, text, start_size=body_size):
                 s = blank(prs, bg_path)
-                add_header(s, title_zh, size=36)
+                add_header(s, title_zh, size=hdr_sz)
                 add_text(s, [("\n".join(page_paras), page_sz, False)],
                          BOX_L, BOX_T, BOX_W, BOX_H,
                          align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
         else:
             s = blank(prs, bg_path)
-            add_header(s, title_zh, size=36)
+            add_header(s, title_zh, size=hdr_sz)
             lines = []
             for n, text in group:
                 label = f"{n}. {text}" if n is not None else f"{seq}. {text}"
@@ -1070,18 +1266,28 @@ def announcement_pages(prs, title_zh, title_en, items, body_size=36, bg_path=Non
 
 def responsive_pages(prs, title_zh, title_en, pages, subtitle=None,
                      header_text=None, body_size=36, bg_path=None):
-    """通用啓應宣召／特別節期禮文：分隔頁＋逐頁啓應（自動微調字號、上下置中、啓/應粗體）。"""
+    """通用啓應宣召／特別節期禮文：分隔頁＋逐頁啓應（全組統一字號、上下置中、啓/應粗體）。"""
     divider(prs, title_zh, title_en, subtitle, bg_path)
     hdr = header_text or (f"{title_zh}（{subtitle}）" if subtitle else title_zh)
-    for page in pages:
-        page_lines = ([page] if isinstance(page, str) else list(page))
-        sz = _pick_font_size(page_lines, start_size=body_size) or FIT_LADDER[-1]
+    hdr_sz = _fit_header_size(hdr, HEADER_SIZE)
+    parsed = [([page] if isinstance(page, str) else list(page)) for page in pages]
+    candidates = [s for s in FIT_LADDER if s <= body_size] or [FIT_LADDER[-1]]
+    shared_sz = candidates[-1]
+    for cand_sz in candidates:
+        if all(
+            _fits_box(pg, cand_sz, line_spacing=1.05, mar_tb_cm=0.5, check_hang=True)
+            for pg in parsed
+        ):
+            shared_sz = cand_sz
+            break
+    for page_lines in parsed:
         s = blank(prs, bg_path)
-        add_header(s, hdr, size=28)
-        add_text(s, [(ln, sz, False) for ln in page_lines],
+        add_header(s, hdr, size=hdr_sz)
+        add_text(s, [(ln, shared_sz, False) for ln in page_lines],
                  BOX_L, BOX_T, BOX_W, BOX_H,
                  align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
-                 bold_responsive=True)
+                 bold_responsive=True, line_spacing=1.05,
+                 margins=(0.5, 0.25, 0.5, 0.25))
 
 
 def advent_pages(prs, week=None, date=None, season="advent_2026", bg_path=None):
@@ -1116,19 +1322,21 @@ def advent_pages(prs, week=None, date=None, season="advent_2026", bg_path=None):
 
 
 def communion_call_pages(prs, zh="聖餐啟應文", en="COMMUNION CALL TO WORSHIP",
-                         body_size=32, bg_path=None):
+                         body_size=36, bg_path=None):
     """聖餐主日固定 4 頁聖餐啟應文：前面 1 頁分隔頁，跟住 4 頁內容（左對齊上下置中，唔加『這是主的話語』）。"""
     divider(prs, zh, en, bg_path=bg_path)
+    hdr_sz = _fit_header_size(zh, HEADER_SIZE)
     for page in COMMUNION_CALL:
         s = blank(prs, bg_path)
-        add_header(s, zh, size=30)
+        add_header(s, zh, size=hdr_sz)
         display_lines = [
-            ((" ", 16, False) if ln == "" else (ln, body_size, False))
+            ((" ", 12, False) if ln == "" else (ln, body_size, False))
             for ln in page
         ]
         add_text(s, display_lines, BOX_L, BOX_T, BOX_W, BOX_H,
                  align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
-                 bold_responsive=True)
+                 bold_responsive=True, line_spacing=1.02,
+                 margins=(0.5, 0.25, 0.5, 0.25))
 
 
 def _remap_rids(elem, src_part, dest_part):
@@ -1197,7 +1405,7 @@ def _resolve_placeholder_runs(sp_el):
             p.insert(0, pPr)
         pPr.set("eaLnBrk", "1")
         pPr.set("latinLnBrk", "0")
-        pPr.set("hangingPunct", "1")
+        pPr.set("hangingPunct", "0")
         if ph_type == "ctrTitle" and pPr.get("algn") is None:
             pPr.set("algn", "ctr")
 
@@ -1318,11 +1526,11 @@ def build(prs, spec, bg_path):
         if t == "silence":
             s = blank(prs, bg_path)
             add_text(s, [
-                ("崇拜即將開始，懇請大家保持肅靜，", 36, False),
-                ("並請將手機撥去靜音，多謝合作。", 36, False),
+                ("崇拜即將開始，懇請大家保持肅靜，", 40, False),
+                ("並請將手機撥去靜音，多謝合作。", 40, False),
                 ("The worship service will begin shortly. Please remain quiet "
-                 "and switch your mobile phones to silent mode. Thank you.", 20, False),
-            ], Cm(2), Cm(5), Cm(29.87), Cm(9), align=PP_ALIGN.CENTER)
+                 "and switch your mobile phones to silent mode. Thank you.", 24, False),
+            ], Cm(2), Cm(4.5), Cm(29.87), Cm(10), align=PP_ALIGN.CENTER)
 
         elif t == "divider":
             divider(prs, it["zh"], it["en"], it.get("extra"), bg_path)
@@ -1332,7 +1540,7 @@ def build(prs, spec, bg_path):
                 prs,
                 zh=it.get("zh", "聖餐啟應文"),
                 en=it.get("en", "COMMUNION CALL TO WORSHIP"),
-                body_size=it.get("body_size", 32),
+                body_size=it.get("body_size", 36),
                 bg_path=bg_path,
             )
 
@@ -1418,7 +1626,7 @@ def build(prs, spec, bg_path):
                     prs,
                     "使徒信經 THE APOSTLES' CREED",
                     CREED,
-                    body_size=40,
+                    body_size=42,
                     align=PP_ALIGN.CENTER,
                     bg_path=bg_path,
                 )
@@ -1444,7 +1652,7 @@ def build(prs, spec, bg_path):
                     prs,
                     "主禱文 THE LORD'S PRAYER",
                     LORD_PRAYER,
-                    body_size=36,
+                    body_size=40,
                     align=PP_ALIGN.CENTER,
                     bg_path=bg_path,
                 )
@@ -1459,7 +1667,7 @@ def build(prs, spec, bg_path):
         elif t == "doxology":
             divider(prs, "獻呈", "DOXOLOGY", bg_path=bg_path)
             liturgy_pages(prs, "《獻禮文》　普天頌讚第 644 首", [DOXOLOGY],
-                           body_size=40, align=PP_ALIGN.CENTER, bg_path=bg_path)
+                           body_size=44, align=PP_ALIGN.CENTER, bg_path=bg_path)
 
         elif t == "announcements":
             announcement_pages(prs, it["title_zh"], it["title_en"], it["items"],
@@ -1478,7 +1686,7 @@ def build(prs, spec, bg_path):
                 print("[info] skipped duplicate benediction (already in communion slides 31-33)")
                 continue
             divider(prs, "祝福", "BENEDICTION", bg_path=bg_path)
-            liturgy_pages(prs, None, BENEDICTION, body_size=40, bg_path=bg_path,
+            liturgy_pages(prs, None, BENEDICTION, body_size=42, bg_path=bg_path,
                           bold_responsive=True)
 
         elif t == "amen":
@@ -1490,12 +1698,12 @@ def build(prs, spec, bg_path):
         elif t == "cleanup":
             s = blank(prs, bg_path)
             add_text(s, [
-                ("敬請保持座位整齊和清潔。離去前，請帶走一切單張和物品，", 28, False),
-                ("謝謝大家合作！", 28, False),
+                ("敬請保持座位整齊和清潔。離去前，請帶走一切單張和物品，", 36, False),
+                ("謝謝大家合作！", 36, False),
                 ("Please keep your seats neat and clean. Please take all your "
                  "personal belongings with you as you leave. Thank you for your "
-                 "cooperation!", 18, False),
-            ], Cm(2), Cm(6), Cm(29.87), Cm(7), align=PP_ALIGN.CENTER)
+                 "cooperation!", 22, False),
+            ], Cm(2), Cm(5.0), Cm(29.87), Cm(9), align=PP_ALIGN.CENTER)
 
         else:
             raise ValueError(f"未知環節類型：{t}")
@@ -1536,10 +1744,12 @@ def _ensure_notes_master_id_lst(prs):
 
 
 def verify_pptx(prs, check_logo=True):
-    """出稿後自動檢查（Layout Guide 第 1、10、22、23、24、26 條）：
+    """出稿後自動檢查（Layout Guide 第 1、2、5、10、22、23、24、26 條）：
     - 文字顏色：全份（含表格與匯入模板頁）一律深藍 #002060，無黑色或其他顏色
     - 字體：全份統一 Microsoft JhengHei
     - 英文引號：不使用彎引號 ’ ‘（須為直引號 '）
+    - 避頭點規範：零 U+2060 殘留，全份 eaLnBrk=1、latinLnBrk=0、hangingPunct=0
+    - 家事／代禱字號下限：正文 ≥ 32 pt
     - 教會 logo：每頁右上角 (30.73, 0.40, 1.69 × 1.69 cm) 恰有 1 個
     - 頁首位置固定：相同頁首文字在各頁嘅位置、大小、字號與字重完全一致
     """
@@ -1548,6 +1758,7 @@ def verify_pptx(prs, check_logo=True):
 
     for idx, slide in enumerate(prs.slides, 1):
         logo_count = 0
+        slide_header = ""
         for sh in slide.shapes:
             if _is_logo_picture_el(sh._element):
                 logo_count += 1
@@ -1556,6 +1767,7 @@ def verify_pptx(prs, check_logo=True):
             if sh.has_text_frame and sh.top is not None and sh.top.cm < 2.2:
                 htxt = sh.text_frame.text.strip()
                 if htxt:
+                    slide_header = htxt
                     p0 = sh.text_frame.paragraphs[0]
                     pt = bold = None
                     for r in p0.runs:
@@ -1581,6 +1793,7 @@ def verify_pptx(prs, check_logo=True):
                     else:
                         header_geom[htxt] = (idx, geom)
 
+        for sh in slide.shapes:
             tfs = []
             if sh.has_text_frame:
                 tfs.append(sh.text_frame)
@@ -1588,11 +1801,38 @@ def verify_pptx(prs, check_logo=True):
                 for row in sh.table.rows:
                     for cell in row.cells:
                         tfs.append(cell.text_frame)
+            is_body_long = (
+                sh.has_text_frame
+                and sh.top is not None
+                and sh.top.cm >= 2.2
+                and slide_header in ("迎新及家事分享", "代禱事項")
+            )
             for tf in tfs:
                 for p in tf.paragraphs:
+                    has_text = any(r.text and r.text.strip() for r in p.runs)
+                    if has_text:
+                        pPr = p._p.find(qn("a:pPr"))
+                        ea = pPr.get("eaLnBrk") if pPr is not None else None
+                        hp = pPr.get("hangingPunct") if pPr is not None else None
+                        la = pPr.get("latinLnBrk") if pPr is not None else None
+                        if ea != "1" or hp != "0" or la != "0":
+                            issues.append(
+                                f"Slide {idx}: 避頭點設定異常 "
+                                f"(eaLnBrk={ea}, latinLnBrk={la}, hangingPunct={hp}) [{p.text.strip()[:20]}]"
+                            )
                     for r in p.runs:
-                        if not r.text or not r.text.strip():
+                        if not r.text:
                             continue
+                        if "\u2060" in r.text:
+                            issues.append(
+                                f"Slide {idx}: 含有 U+2060 隱形字元 [{r.text.strip()[:24]}]"
+                            )
+                        if not r.text.strip():
+                            continue
+                        if is_body_long and r.font.size and round(r.font.size.pt, 1) < 32.0:
+                            issues.append(
+                                f"Slide {idx}: {slide_header} 正文字號 {round(r.font.size.pt, 1)} pt 低於下限 32 pt"
+                            )
                         # 檢查字色（#002060）
                         clr_hex = None
                         try:
