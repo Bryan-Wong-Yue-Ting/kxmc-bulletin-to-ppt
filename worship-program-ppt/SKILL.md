@@ -43,13 +43,11 @@ description: 把中文／粵語基督教主日崇拜程序表（PDF 或 Word）�
    ```
     選用自訂背景：`--bg <圖片路徑>`（預設 `assets/bg_sunrise.png`）。生成完會自動執行 `verify_pptx` 檢查全份（含匯入模板頁）嘅文字顏色（`#002060`）、字體（`Microsoft JhengHei`）、英文直引號（`'`）、無 `U+2060` 殘留、全份 `eaLnBrk=1／hangingPunct=0`、家事／代禱字號 ≥ 32 pt、右上角 logo 及頁首位置一致性；亦可單獨執行 `python3 scripts/build_pptx.py --verify "輸出.pptx"`。
 5. **核對輸出**：確認 `[verify] PASS`，再檢查頁數、第 1 頁 Speaker Notes 有寫 Bulletin 檔名、經文章節號（28 pt 獨立一行）與空行、每首歌嘅歌詞狀態（`verified` / `draft` / `missing`）同 Speaker Notes URL、雙語歌次序（先全中後全英）、結尾次序（一般主日：差遣 → 祝福 → 阿們頌 → 奏樂 → 清潔；聖餐主日：聖餐禮文 33 頁 → 阿們頌 → 奏樂 → 清潔）、家事配對有冇跨項及同則拆頁字號一致。
-6. **交待校對**：
+6. **交待校對與定稿分享**：
    - 列出今週所用 Bulletin 檔名及每首歌狀態（`verified_`、`draft_`、`missing`）。
    - 校對完喺 Google Drive 將 `03 Lyrics Library` 內正確歌詞檔名前綴改為 `verified_`，有錯改為 `need_fix_` 並加備註。
    - 講道圖文頁、未預存之特別節期禱文、詩歌專用背景按需要人手補上。
-7. **定稿發佈至 `06 Public Output`**：
-   - 每次定稿（包括之後因 Bulletin 更新或校對再出的新版本）上傳最新版本至 Google Drive `06 Public Output`（Folder ID：`1Ip2sJderC9YR9PDPeB2V7iMWx1UJ8VCb`）時，**只保留當日要用的最新一份崇拜 PPT，並同時刪除 `06 Public Output` 內較舊的崇拜 PPT**（`05 Weekly PPT (Private)` 已有留底），令負責播放的同工只會看到當日要用的一份。
-   - **不可刪除或改動 `06 Public Output` 內的《`Promotion deck.pptx`》**（崇拜後循環播放的推廣 PPT，由 Franky 負責）。
+   - 定稿保留於 `05 Weekly PPT (Private)`，由 Bryan 經 WhatsApp group 分享，**不再上傳至或改動 `06 Public Output`**。
 
 ## 規格參考
 
